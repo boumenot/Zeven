@@ -497,19 +497,36 @@ The chunk buffer is rented from `ArrayPool<byte>` to avoid LOH allocations. Code
 
 ## Building
 
-```
-dotnet build
-dotnet test tests\Zeven.Tests
+On Windows x64, install the .NET 10 SDK, PowerShell 7.5 or newer (`pwsh`),
+and `just`. PowerShell must allow local scripts; the recipes do not change
+your execution policy.
+
+```powershell
+winget install --id Casey.Just --exact
 ```
 
-Requires .NET 10 SDK and a copy of `7z.dll` at the configured path.
+Run `just` from the checkout to see the commands. `just setup` checks for
+`7z.dll` at `bin\7z.dll` in the repository and restores NuGet
+packages. To use another location, set `ZEVEN_7Z_DLL_PATH` in your PowerShell
+session before running setup:
 
-Set `ZEVEN_7Z_DLL_PATH` to override the default DLL location for tests:
+```powershell
+$env:ZEVEN_7Z_DLL_PATH = 'C:\path\to\7z.dll'
+just setup
+```
 
-```
-set ZEVEN_7Z_DLL_PATH=C:\Program Files\7-Zip\7z.dll
-dotnet test tests\Zeven.Tests
-```
+For the full test suite and the CLI demo, use the Windows x64 `7z.dll` and
+`7za.exe` from [7-Zip-zstd v26.01.0](https://github.com/boumenot/7-Zip-zstd/releases/tag/v26.01.0),
+as CI does. Keep `7za.exe` next to the DLL.
+
+- `just build` builds the solution; `just test` runs the test suite.
+- `just fmt` applies the .NET formatter; `just check` runs a Release rebuild
+  with warnings as errors and checks formatting.
+- `just verify` runs the CLI demo after `just build --configuration Release`.
+  The demo creates and opens a sample archive, or uses an existing `.7z`
+  archive when you pass its path: `just verify 'C:\path with spaces\sample.7z'`.
+- `just bench --help` shows benchmark options. See [BENCHMARKS.md](BENCHMARKS.md)
+  for the dataset requirements.
 
 ## Development Notes
 

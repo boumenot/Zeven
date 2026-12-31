@@ -8,7 +8,7 @@ public static class CompressionRatioTable
 
     public static void Print()
     {
-        ZevenLibrary.Load(@"q:\Zeven\bin\7z.dll");
+        ZevenLibrary.Load(BenchmarkPaths.DllPath);
 
         var files = new (string Cat, string File)[] {
             ("html",    "html"),
@@ -24,7 +24,7 @@ public static class CompressionRatioTable
             ("gaviota", "kppkn.gtb"),
         };
 
-        var codecs = new (string Name, Action<Stream,Stream> Compress)[] {
+        var codecs = new (string Name, Action<Stream, Stream> Compress)[] {
             ("LZMA2",  (i,o) => Lzma2Codec.Compress(i,o)),
             ("PPMd",   (i,o) => PpmdCodec.Compress(i,o)),
             ("Zstd",   (i,o) => ZstdCodec.Compress(i,o)),

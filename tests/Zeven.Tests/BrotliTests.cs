@@ -79,6 +79,16 @@ public class BrotliStreamTests
     static BrotliStreamTests() => ZevenLibrary.Load(DllPath);
 
     [Fact]
+    public void WriteAfterDispose_ThrowsObjectDisposedException()
+    {
+        using var compressed = new MemoryStream();
+        using var compressor = new BrotliStream(compressed, CompressionMode.Compress);
+        compressor.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => compressor.Write(new byte[1], 0, 1));
+    }
+
+    [Fact]
     public void WriteRead_RoundTrip()
     {
         var original = new byte[2000];

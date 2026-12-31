@@ -15,7 +15,7 @@ internal static class ArchiveOptions
         if (props.Count == 0) { return; }
 
         Guid iidSetProps = Iid.ISetProperties;
-        Marshal.QueryInterface(archivePtr, ref iidSetProps, out nint setPropsPtr);
+        Marshal.QueryInterface(archivePtr, in iidSetProps, out nint setPropsPtr);
         if (setPropsPtr == nint.Zero) { return; }
 
         try

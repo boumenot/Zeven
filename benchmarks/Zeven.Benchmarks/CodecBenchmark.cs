@@ -37,7 +37,7 @@ public class CodecBenchmark
     [GlobalSetup]
     public void Setup()
     {
-        ZevenLibrary.Load(@"q:\Zeven\bin\7z.dll");
+        ZevenLibrary.Load(BenchmarkPaths.DllPath);
         this.testData = new Dictionary<string, byte[]>();
         foreach (var (category, fileName) in TestFiles)
         {
