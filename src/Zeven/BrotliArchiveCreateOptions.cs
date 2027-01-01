@@ -1,6 +1,5 @@
 namespace Zeven;
 
-/// <summary>Options for standalone .br (Brotli) archive creation.</summary>
 public class BrotliArchiveCreateOptions : IArchiveCreateOptions
 {
     /// <summary>Compression level 0-11.</summary>

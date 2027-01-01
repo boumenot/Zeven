@@ -6,7 +6,6 @@ using Zeven.Interop;
 
 namespace Zeven;
 
-/// <summary>Metadata about a supported archive format.</summary>
 public record ArchiveFormat(string Name, string Extension, Guid ClassId, bool CanUpdate);
 
 /// <summary>
@@ -97,7 +96,6 @@ public sealed class ZevenLibrary : IDisposable
         }
     }
 
-    /// <summary>Create an IInArchive COM object for the given format CLSID.</summary>
     internal ArchiveHandle CreateInArchive(Guid classId)
     {
         Guid iid = Iid.IInArchive;
@@ -107,13 +105,12 @@ public sealed class ZevenLibrary : IDisposable
         return new ArchiveHandle(archive, this.comWrappers, ptr);
     }
 
-    /// <summary>Create an IInArchive COM object by format name (e.g., "7z", "Zip", "Tar").</summary>
     internal ArchiveHandle CreateInArchive(string formatName)
     {
         return this.CreateInArchive(this.ResolveFormat(formatName));
     }
 
-    /// <summary>Open an archive from a stream by format CLSID.</summary>
+    /// <summary>The returned handle reads from <paramref name="stream"/> until disposed; keep the stream open for its lifetime.</summary>
     public ArchiveHandle OpenArchive(Guid classId, Stream stream,
             string? password = null, ulong maxCheckStartPosition = 1 << 23)
     {
@@ -130,7 +127,7 @@ public sealed class ZevenLibrary : IDisposable
         }
     }
 
-    /// <summary>Open an archive from a stream by format name (e.g., "7z", "Zip", "Tar").</summary>
+    /// <summary>Opens by a name from <see cref="Formats"/>, matched case-insensitively. Throws <see cref="ArgumentException"/> for an unknown name.</summary>
     public ArchiveHandle OpenArchive(string formatName, Stream stream,
             string? password = null, ulong maxCheckStartPosition = 1 << 23)
     {
@@ -158,7 +155,7 @@ public sealed class ZevenLibrary : IDisposable
         return -1;
     }
 
-    /// <summary>Create an encoder COM object for the codec at the given index.</summary>
+    /// <summary>Returns an owned ICompressCoder pointer; the caller must Marshal.Release it.</summary>
     public nint CreateEncoderObject(uint index)
     {
         Guid iid = Iid.ICompressCoder;
@@ -167,7 +164,7 @@ public sealed class ZevenLibrary : IDisposable
         return ptr;
     }
 
-    /// <summary>Create a decoder COM object for the codec at the given index.</summary>
+    /// <summary>Returns an owned ICompressCoder pointer; the caller must Marshal.Release it.</summary>
     public nint CreateDecoderObject(uint index)
     {
         Guid iid = Iid.ICompressCoder;
@@ -176,7 +173,7 @@ public sealed class ZevenLibrary : IDisposable
         return ptr;
     }
 
-    /// <summary>Create a .7z archive from in-memory file data.</summary>
+    /// <summary>Writes a new archive in the <paramref name="classId"/> format. Keys are entry paths; values are file contents.</summary>
     public void CreateArchive(Guid classId, Stream outputStream,
             Dictionary<string, byte[]> files, IArchiveCreateOptions? options = null,
             string? password = null,
@@ -206,7 +203,7 @@ public sealed class ZevenLibrary : IDisposable
         }
     }
 
-    /// <summary>Create an archive from files on disk. Files are streamed — not loaded into memory.</summary>
+    /// <summary>Keys are entry paths; values are source file paths, streamed rather than loaded into memory.</summary>
     public void CreateArchive(Guid classId, Stream outputStream,
             Dictionary<string, string> files, IArchiveCreateOptions? options = null,
             string? password = null,
@@ -279,7 +276,7 @@ public sealed class ZevenLibrary : IDisposable
                 options, password, progress, cancellationToken);
     }
 
-    /// <summary>Update an existing archive: add, replace, or delete items.</summary>
+    /// <summary>Writes to <paramref name="outputStream"/> the source archive's items with the builder's adds, replacements and deletions applied. The source is not modified.</summary>
     public void UpdateArchive(Guid classId, ArchiveHandle sourceHandle, Stream outputStream,
             Action<ArchiveUpdateBuilder> configure,
             IArchiveCreateOptions? options = null,
@@ -290,11 +287,9 @@ public sealed class ZevenLibrary : IDisposable
         var builder = new ArchiveUpdateBuilder();
         configure(builder);
 
-        // Build the merged output item list from existing entries + operations
         var entries = sourceHandle.Entries;
         var outputItems = new List<MergeItem>();
 
-        // Collect paths targeted for delete or replace
         var deletePaths = new HashSet<string>(StringComparer.Ordinal);
         var replacements = new Dictionary<string, (object? Source, long? Size)>(
                 StringComparer.Ordinal);
@@ -312,13 +307,12 @@ public sealed class ZevenLibrary : IDisposable
             }
         }
 
-        // Process existing items: copy, replace, or skip (delete)
         for (int i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
             if (deletePaths.Contains(entry.Path))
             {
-                continue; // skip deleted items
+                continue;
             }
 
             if (replacements.TryGetValue(entry.Path, out var repl))
@@ -334,7 +328,6 @@ public sealed class ZevenLibrary : IDisposable
             }
             else
             {
-                // Copy unchanged
                 outputItems.Add(new MergeItem
                 {
                     SourceIndex = entry.Index,
@@ -342,7 +335,6 @@ public sealed class ZevenLibrary : IDisposable
             }
         }
 
-        // Append new items
         foreach (var op in builder.operations)
         {
             if (op.Action == ArchiveUpdateBuilder.UpdateAction.Add)
@@ -357,7 +349,7 @@ public sealed class ZevenLibrary : IDisposable
             }
         }
 
-        // QI the existing handler for IOutArchive (same COM object that has the source archive open)
+        // 7-Zip's UpdateItems copies unchanged items from the archive this same handler has open.
         Guid iidOut = Iid.IOutArchive;
         Marshal.QueryInterface(sourceHandle.NativeArchivePtr, ref iidOut, out nint outArchivePtr);
         if (outArchivePtr == nint.Zero)
@@ -399,10 +391,6 @@ public sealed class ZevenLibrary : IDisposable
         return format.ClassId;
     }
 
-    /// <summary>
-    /// Shared COM boilerplate for UpdateItems: apply options, create callbacks, call UpdateItems,
-    /// release COM pointers. Used by both CreateArchive and UpdateArchive.
-    /// </summary>
     private void ExecuteUpdateItems(nint outArchivePtr, Stream outputStream,
             List<MergeItem> items, IInArchive? sourceArchive,
             IArchiveCreateOptions? options, string? password,
@@ -513,7 +501,7 @@ public sealed class ZevenLibrary : IDisposable
     }
 }
 
-/// <summary>Wrapper around IInArchive with the ComWrappers instance for CCW creation.</summary>
+/// <summary>An opened archive. It reads from the source stream until disposed.</summary>
 public sealed class ArchiveHandle : IDisposable
 {
     internal IInArchive Archive { get; }
@@ -534,7 +522,6 @@ public sealed class ArchiveHandle : IDisposable
         this.NativeArchivePtr = nativeArchivePtr;
     }
 
-    /// <summary>Open an archive from the given stream.</summary>
     internal void Open(Stream stream, string? password = null, ulong maxCheckStartPosition = 1 << 23)
     {
         this.password = password;
@@ -621,7 +608,6 @@ public sealed class ArchiveHandle : IDisposable
             throw new ArchiveExtractionException(callback.Failures);
         }
 
-        // Map index→bytes to path→bytes
         this.Archive.GetNumberOfItems(out uint count);
         var result = new Dictionary<string, byte[]>();
         for (uint i = 0; i < count; i++)
@@ -639,7 +625,7 @@ public sealed class ArchiveHandle : IDisposable
         return result;
     }
 
-    /// <summary>Extract specific items by index. Returns dict of index → byte[].</summary>
+    /// <summary>Returns the contents of the given item indices keyed by index; directory entries are omitted.</summary>
     public Dictionary<uint, byte[]> Extract(uint[] indices,
             IProgress<ArchiveProgress>? progress = null,
             CancellationToken cancellationToken = default)

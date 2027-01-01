@@ -13,7 +13,7 @@ public class Lzma2CodecTests
     {
         var lib = ZevenLibrary.Load(DllPath);
 
-        int index = lib.FindCodecIndex(CodecId.Lzma2); // LZMA2 codec ID
+        int index = lib.FindCodecIndex(CodecId.Lzma2);
 
         Assert.True(index >= 0, "LZMA2 codec should be found");
     }
@@ -112,7 +112,7 @@ public class Lzma2CodecTests
     [Fact]
     public void Compression_ReducesSize()
     {
-        var zeros = new byte[1024 * 1024]; // highly compressible
+        var zeros = new byte[1024 * 1024];
 
         using var compressed = new MemoryStream();
         Lzma2Codec.Compress(new MemoryStream(zeros), compressed);
@@ -124,7 +124,6 @@ public class Lzma2CodecTests
     [Fact]
     public void Decompress_InvalidHeader_Throws()
     {
-        // Not a valid ZevenFormat header
         var garbage = new byte[] { 0xFF, 0x00, 0x00 };
 
         Assert.ThrowsAny<Exception>(() =>
@@ -184,9 +183,9 @@ public class Lzma2CodecTests
     }
 
     [Theory]
-    [InlineData(1 << 16)]   // 64KB
-    [InlineData(1 << 20)]   // 1MB
-    [InlineData(1 << 24)]   // 16MB
+    [InlineData(1 << 16)]
+    [InlineData(1 << 20)]
+    [InlineData(1 << 24)]
     public void Lzma2Options_DictionarySize_ValidValues(long dictSize)
     {
         var original = new byte[200];
@@ -244,8 +243,8 @@ public class Lzma2CodecTests
     }
 
     [Theory]
-    [InlineData(1 << 16)]   // 64KB
-    [InlineData(1 << 20)]   // 1MB
+    [InlineData(1 << 16)]
+    [InlineData(1 << 20)]
     public void Lzma2Options_BlockSize_ValidValues(long blockSize)
     {
         var original = new byte[200];

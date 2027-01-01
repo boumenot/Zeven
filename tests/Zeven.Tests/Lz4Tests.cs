@@ -185,7 +185,6 @@ public class Lz4StreamTests
         using var compressed = new MemoryStream();
         using (var compressor = new Lz4Stream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
-            // Write nothing
         }
 
         compressed.Position = 0;
@@ -268,7 +267,7 @@ public class Lz4StreamTests
     {
         var stream = new Lz4Stream(new MemoryStream(), CompressionMode.Compress);
         stream.Dispose();
-        stream.Dispose(); // should not throw
+        stream.Dispose();
     }
 
     [Fact]
@@ -301,7 +300,6 @@ public class Lz4StreamTests
         {
             compressor.Write(data);
             compressor.Flush();
-            // Write more after flush
             compressor.Write(data);
         }
 
@@ -321,7 +319,7 @@ public class Lz4StreamTests
     {
         using var compressed = new MemoryStream();
         using var compressor = new Lz4Stream(compressed, CompressionMode.Compress, leaveOpen: true);
-        compressor.Flush(); // flush with empty buffer — should not throw or emit data
+        compressor.Flush();
         Assert.Equal(0, compressed.Length);
     }
 
@@ -333,6 +331,6 @@ public class Lz4StreamTests
         compressed.Position = 0;
 
         using var decompressor = new Lz4Stream(compressed, CompressionMode.Decompress);
-        decompressor.Flush(); // should be a no-op, not throw
+        decompressor.Flush();
     }
 }

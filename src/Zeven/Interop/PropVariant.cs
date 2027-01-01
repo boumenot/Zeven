@@ -4,7 +4,6 @@ namespace Zeven.Interop;
 
 /// <summary>
 /// Blittable PROPVARIANT layout (24 bytes on x64).
-/// The union portion starts at offset 8 and can hold scalars or a pointer.
 /// </summary>
 [StructLayout(LayoutKind.Explicit, Size = 24)]
 public struct PropVariant
@@ -14,7 +13,6 @@ public struct PropVariant
     [FieldOffset(4)] public ushort Reserved2;
     [FieldOffset(6)] public ushort Reserved3;
 
-    // Union — all at offset 8
     [FieldOffset(8)] public int IntValue;
     [FieldOffset(8)] public uint UIntValue;
     [FieldOffset(8)] public long LongValue;
@@ -22,7 +20,6 @@ public struct PropVariant
     [FieldOffset(8)] public nint PointerValue;
     [FieldOffset(8)] public short BoolValue;   // VARIANT_BOOL (-1 = true, 0 = false)
 
-    // VT constants
     public const ushort VT_EMPTY = 0;
     public const ushort VT_I2 = 2;
     public const ushort VT_I4 = 3;
@@ -35,23 +32,23 @@ public struct PropVariant
     public const ushort VT_UI8 = 21;
     public const ushort VT_FILETIME = 64;
 
-    /// <summary>Read a VT_BSTR value as a managed string. Returns null if not VT_BSTR.</summary>
+    /// <summary>Returns null unless VarType is VT_BSTR with a non-null pointer. Does not free the BSTR.</summary>
     public readonly string? GetBstr()
     {
         if (VarType != VT_BSTR || PointerValue == nint.Zero) return null;
         return Marshal.PtrToStringBSTR(PointerValue);
     }
 
-    /// <summary>Read a VT_BOOL value. VARIANT_BOOL: -1 = true, 0 = false.</summary>
+    /// <summary>Returns false unless VarType is VT_BOOL; any nonzero VARIANT_BOOL reads as true.</summary>
     public readonly bool GetBool() => VarType == VT_BOOL && BoolValue != 0;
 
-    /// <summary>Read a VT_UI8 or VT_I8 value as ulong.</summary>
+    /// <summary>Returns 0 unless VarType is VT_UI8 or VT_I8; VT_I8 is reinterpreted, not range-checked.</summary>
     public readonly ulong GetUInt64() => VarType is VT_UI8 or VT_I8 ? ULongValue : 0;
 
-    /// <summary>Read a VT_UI4 or VT_I4 value as uint.</summary>
+    /// <summary>Returns 0 unless VarType is VT_UI4 or VT_I4; VT_I4 is reinterpreted, not range-checked.</summary>
     public readonly uint GetUInt32() => VarType is VT_UI4 or VT_I4 ? UIntValue : 0;
 
-    /// <summary>Read a VT_FILETIME value as a nullable UTC DateTime.</summary>
+    /// <summary>Returns a UTC DateTime, or null unless VarType is VT_FILETIME with a nonzero value.</summary>
     public readonly DateTime? GetFileTime()
     {
         if (VarType != VT_FILETIME || LongValue == 0) return null;
@@ -165,5 +162,5 @@ public static class MethodPropId
     public const uint Description = 6;  // VT_BSTR
     public const uint DecoderIsAssigned = 7; // VT_BOOL
     public const uint EncoderIsAssigned = 8; // VT_BOOL
-    public const uint DigestSize = 9;  // VT_UI4
+    public const uint DigestSize = 9;  // VT_UI4; returned by GetHasherProp, not GetMethodProperty
 }

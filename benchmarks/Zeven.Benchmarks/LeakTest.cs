@@ -5,7 +5,7 @@ public static class LeakTest
 {
     private const int Iterations = 1000;
     private const int LargeIterations = 50;
-    private const int LargeDataSize = 100 * 1024 * 1024; // 100 MB
+    private const int LargeDataSize = 100 * 1024 * 1024;
 
     public static void Run(bool large = false)
     {
@@ -57,11 +57,9 @@ public static class LeakTest
     private static void RunCodec(string name, byte[] data, int iterations,
             Func<byte[], byte[]> compress, Action<byte[]> decompress)
     {
-        // Warmup + get compressed data
         var compressed = compress(data);
         decompress(compressed);
 
-        // Force GC to get clean baseline
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
@@ -76,7 +74,6 @@ public static class LeakTest
             decompress(compressed);
         }
 
-        // Force GC again to release managed objects
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();

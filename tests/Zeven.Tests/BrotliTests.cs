@@ -196,7 +196,6 @@ public class BrotliStreamTests
         using var compressed = new MemoryStream();
         using (var compressor = new BrotliStream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
-            // Write nothing
         }
 
         compressed.Position = 0;
@@ -279,7 +278,7 @@ public class BrotliStreamTests
     {
         var stream = new BrotliStream(new MemoryStream(), CompressionMode.Compress);
         stream.Dispose();
-        stream.Dispose(); // should not throw
+        stream.Dispose();
     }
 
     [Fact]
@@ -312,7 +311,6 @@ public class BrotliStreamTests
         {
             compressor.Write(data);
             compressor.Flush();
-            // Write more after flush
             compressor.Write(data);
         }
 
@@ -332,7 +330,7 @@ public class BrotliStreamTests
     {
         using var compressed = new MemoryStream();
         using var compressor = new BrotliStream(compressed, CompressionMode.Compress, leaveOpen: true);
-        compressor.Flush(); // flush with empty buffer — should not throw or emit data
+        compressor.Flush();
         Assert.Equal(0, compressed.Length);
     }
 
@@ -344,6 +342,6 @@ public class BrotliStreamTests
         compressed.Position = 0;
 
         using var decompressor = new BrotliStream(compressed, CompressionMode.Decompress);
-        decompressor.Flush(); // should be a no-op, not throw
+        decompressor.Flush();
     }
 }

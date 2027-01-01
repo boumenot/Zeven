@@ -1,12 +1,10 @@
 namespace Zeven;
 
-/// <summary>Options for xz archive creation.</summary>
 public class XzCreateOptions : IArchiveCreateOptions
 {
     /// <summary>Compression level 0-9.</summary>
     public int? Level { get; init; }
 
-    /// <summary>Number of CPU threads.</summary>
     public int? NumThreads { get; init; }
 
     public IEnumerable<(string Name, object Value)> GetProperties()

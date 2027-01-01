@@ -6,10 +6,6 @@ using Zeven.Interop;
 
 namespace Zeven;
 
-/// <summary>
-/// Shared codec helpers for 7-Zip compression via ZevenFormat.
-/// Used by Lzma2Codec, PpmdCodec, etc.
-/// </summary>
 internal static class Codec
 {
     private static void CodeStreams(ICompressCoder coder, StrategyBasedComWrappers cw,
@@ -102,7 +98,7 @@ internal static class Codec
     }
 
     /// <summary>
-    /// Creates an encoder, sets properties, captures the property header bytes, then releases.
+    /// Returns an empty array when the codec does not implement ICompressWriteCoderProperties.
     /// </summary>
     internal static byte[] CapturePropertyHeader(ICodecOptions options)
     {
@@ -119,7 +115,6 @@ internal static class Codec
 
         try
         {
-            // Set compression properties
             Guid iidSetProps = Iid.ICompressSetCoderProperties;
             Marshal.QueryInterface(encoderPtr, ref iidSetProps, out nint setPropsPtr);
             if (setPropsPtr != nint.Zero)
@@ -136,7 +131,6 @@ internal static class Codec
                 }
             }
 
-            // Capture property header bytes
             Guid iidWriteProps = Iid.ICompressWriteCoderProperties;
             Marshal.QueryInterface(encoderPtr, ref iidWriteProps, out nint writePropsPtr);
             if (writePropsPtr != nint.Zero)
@@ -181,8 +175,8 @@ internal static class Codec
     }
 
     /// <summary>
-    /// Creates a fresh encoder, compresses raw bytes from input to output, then releases.
-    /// Does not write any framing — just raw compressed data.
+    /// Writes raw codec output with no Zeven framing. Each call uses a new encoder, so
+    /// every block decodes independently.
     /// </summary>
     internal static void CompressBlock(ICodecOptions options, byte[] propertyHeader,
             Stream input, Stream output)
@@ -200,7 +194,6 @@ internal static class Codec
 
         try
         {
-            // Set compression properties
             Guid iidSetProps = Iid.ICompressSetCoderProperties;
             Marshal.QueryInterface(encoderPtr, ref iidSetProps, out nint setPropsPtr);
             if (setPropsPtr != nint.Zero)
@@ -217,7 +210,6 @@ internal static class Codec
                 }
             }
 
-            // Encode
             var coder = (ICompressCoder)cw.GetOrCreateObjectForComInstance(
                 encoderPtr, CreateObjectFlags.UniqueInstance);
             CodeStreams(coder, cw, input, output);
@@ -229,8 +221,7 @@ internal static class Codec
     }
 
     /// <summary>
-    /// Creates a fresh decoder, decompresses raw bytes from input to output, then releases.
-    /// Does not read any framing — just raw compressed data.
+    /// Reads raw codec input with no Zeven framing, using a new decoder per call.
     /// </summary>
     internal static void DecompressBlock(byte[] propertyHeader, ulong codecId,
             Stream input, Stream output, long outSize)
@@ -247,7 +238,6 @@ internal static class Codec
 
         try
         {
-            // Set decoder properties
             Guid iidSetDecProps = Iid.ICompressSetDecoderProperties2;
             Marshal.QueryInterface(decoderPtr, ref iidSetDecProps, out nint setDecPropsPtr);
             if (setDecPropsPtr != nint.Zero)
@@ -275,7 +265,6 @@ internal static class Codec
                 }
             }
 
-            // Decode
             var coder = (ICompressCoder)cw.GetOrCreateObjectForComInstance(
                 decoderPtr, CreateObjectFlags.UniqueInstance);
             CodeStreams(coder, cw, input, output, outSize);

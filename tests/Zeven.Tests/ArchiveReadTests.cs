@@ -3,10 +3,6 @@ using Zeven;
 
 namespace Zeven.Tests;
 
-/// <summary>
-/// Creates a .7z archive in memory (via 7za.exe + temp file) for use as test fixture.
-/// All other tests operate on in-memory streams only.
-/// </summary>
 public class ArchiveFixture : IDisposable
 {
     public byte[] ArchiveBytes { get; }
@@ -14,11 +10,9 @@ public class ArchiveFixture : IDisposable
 
     public ArchiveFixture()
     {
-        // Build known file contents
         OriginalFiles["hello.txt"] = "Hello, World!"u8.ToArray();
         OriginalFiles["data.csv"] = "Name,Value\nAlpha,1\nBeta,2\n"u8.ToArray();
 
-        // Create archive via 7za.exe (one-time setup)
         var tempDir = Path.Combine(Path.GetTempPath(), $"7ztest_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
         try

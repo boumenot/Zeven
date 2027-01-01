@@ -32,7 +32,6 @@ public static class CompressionRatioTable
             ("LZ4",    (i,o) => Lz4Codec.Compress(i,o)),
         };
 
-        // Warmup
         foreach (var (_, compress) in codecs)
         {
             using var ms = new MemoryStream();
@@ -48,7 +47,6 @@ public static class CompressionRatioTable
             var parts = new List<string>();
             foreach (var (name, compress) in codecs)
             {
-                // Measure ratio on first run
                 long compressedLen;
                 using (var ms = new MemoryStream())
                 {
@@ -57,7 +55,6 @@ public static class CompressionRatioTable
                 }
                 double ratio = (double)compressedLen / data.Length * 100;
 
-                // Measure average time over Runs iterations
                 var sw = Stopwatch.StartNew();
                 for (int i = 0; i < Runs; i++)
                 {

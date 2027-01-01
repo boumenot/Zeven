@@ -43,7 +43,7 @@ public class ProgressTests
         using var handle = lib.OpenArchive("7z", ms);
 
         var cts = new CancellationTokenSource();
-        cts.Cancel(); // pre-cancel
+        cts.Cancel();
 
         Assert.ThrowsAny<OperationCanceledException>(
             () => handle.ExtractAll(cancellationToken: cts.Token));

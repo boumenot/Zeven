@@ -6,7 +6,7 @@ namespace Zeven;
 /// </summary>
 internal static class ArchivePropName
 {
-    /// <summary>Compression level (0-9). CLI: -mx=N</summary>
+    /// <summary>Compression level. CLI: -mx=N</summary>
     public const string Level = "x";
 
     /// <summary>Compression method for the first coder. CLI: -m0=METHOD</summary>

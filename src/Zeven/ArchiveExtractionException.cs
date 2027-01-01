@@ -17,9 +17,6 @@ public enum ExtractionResult
     WrongPassword = 9,
 }
 
-/// <summary>
-/// Describes a single entry that failed during extraction.
-/// </summary>
 public record ExtractionFailure(uint Index, ExtractionResult Result);
 
 /// <summary>

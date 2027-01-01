@@ -6,10 +6,6 @@ using Zeven;
 
 namespace Zeven.Interop;
 
-/// <summary>
-/// Managed IInStream implementation wrapping a .NET Stream.
-/// Passed to native code as a COM Callable Wrapper via [GeneratedComClass].
-/// </summary>
 [GeneratedComClass]
 public partial class InStreamWrapper : IInStream
 {
@@ -79,7 +75,7 @@ public partial class ArchiveOpenCallback : IArchiveOpenCallback, ICryptoGetTextP
 }
 
 /// <summary>
-/// Managed IOutStream wrapping a .NET Stream (seekable).
+/// Seek and SetSize require a seekable stream; Write alone does not.
 /// </summary>
 [GeneratedComClass]
 public partial class OutStreamWrapper : IOutStream
@@ -131,8 +127,8 @@ public partial class OutStreamWrapper : IOutStream
 }
 
 /// <summary>
-/// Extraction callback that writes each item to a MemoryStream.
-/// After extraction, results are available in ExtractedStreams.
+/// Buffers each extracted file in memory. Read the results from <see cref="ExtractedData"/>
+/// after Extract returns; directories are skipped.
 /// </summary>
 [GeneratedComClass]
 public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPassword
@@ -151,7 +147,6 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
     /// <summary>Extracted data keyed by archive item index.</summary>
     public Dictionary<uint, byte[]> ExtractedData { get; } = new();
 
-    /// <summary>Failures collected during extraction.</summary>
     public List<ExtractionFailure> Failures { get; } = new();
 
     public ExtractCallback(IInArchive archive, StrategyBasedComWrappers cw,
@@ -166,7 +161,6 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
         this.cancellationToken = cancellationToken;
     }
 
-    // IProgress
     public int SetTotal(ulong total)
     {
         this.totalBytes = total;
@@ -194,26 +188,22 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
         return 0;
     }
 
-    // IArchiveExtractCallback
     public int GetStream(uint index, out nint outStream, int askExtractMode)
     {
         this.currentIndex = index;
         this.currentStream = null;
         outStream = nint.Zero;
 
-        // Capture current entry path for progress reporting
         PropVariant pvPath = default;
         this.archive.GetProperty(index, PropId.kpidPath, ref pvPath);
         this.currentPath = pvPath.GetBstr();
         NativeMethods.PropVariantClear(ref pvPath);
 
-        // Only create output stream for actual extraction (not test/skip)
         if (askExtractMode != 0) // 0 = kExtract
         {
             return 0;
         }
 
-        // Skip directories
         PropVariant pv = default;
         this.archive.GetProperty(index, PropId.kpidIsDir, ref pv);
         bool isDir = pv.GetBool();
@@ -337,7 +327,6 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
             return 0;
         }
 
-        // Capture current entry path for progress reporting
         PropVariant pvPath = default;
         this.archive.GetProperty(index, PropId.kpidPath, ref pvPath);
         this.currentPath = pvPath.GetBstr();
@@ -376,11 +365,6 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
     }
 }
 
-/// <summary>
-/// Abstract base for archive creation callbacks.
-/// Consolidates shared progress, cancellation, password, and COM stream logic.
-/// Concrete subclasses provide item lookup, property filling, and stream creation.
-/// </summary>
 public abstract class UpdateCallbackBase : IArchiveUpdateCallback, ICryptoGetTextPassword2
 {
     private readonly StrategyBasedComWrappers comWrappers;
@@ -400,7 +384,6 @@ public abstract class UpdateCallbackBase : IArchiveUpdateCallback, ICryptoGetTex
         this.cancellationToken = cancellationToken;
     }
 
-    // IProgress
     public int SetTotal(ulong total)
     {
         this.totalBytes = total;
@@ -485,7 +468,6 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
     private FileStream? currentFileStream;
     private readonly List<object> liveObjects = new();
 
-    /// <summary>Failures collected during extraction.</summary>
     public List<ExtractionFailure> Failures { get; } = new();
 
     public DirectoryExtractCallback(IInArchive archive, StrategyBasedComWrappers cw,
@@ -502,7 +484,6 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
         this.cancellationToken = cancellationToken;
     }
 
-    // IProgress
     public int SetTotal(ulong total)
     {
         this.totalBytes = total;
@@ -530,20 +511,17 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
         return 0;
     }
 
-    // IArchiveExtractCallback
     public int GetStream(uint index, out nint outStream, int askExtractMode)
     {
         this.currentIndex = index;
         this.currentFileStream = null;
         outStream = nint.Zero;
 
-        // Only create output stream for actual extraction (not test/skip)
         if (askExtractMode != 0) // 0 = kExtract
         {
             return 0;
         }
 
-        // Get the path property
         PropVariant pvPath = default;
         this.archive.GetProperty(index, PropId.kpidPath, ref pvPath);
         string? itemPath = pvPath.GetBstr();
@@ -555,7 +533,6 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
             return 0;
         }
 
-        // Check if it's a directory
         PropVariant pvDir = default;
         this.archive.GetProperty(index, PropId.kpidIsDir, ref pvDir);
         bool isDir = pvDir.GetBool();
@@ -567,7 +544,6 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
             return 0;
         }
 
-        // It's a file — create parent directories and open a FileStream
         string fullPath = this.ValidatePath(itemPath);
         string? parentDir = Path.GetDirectoryName(fullPath);
         if (parentDir != null)
@@ -632,11 +608,6 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
     }
 }
 
-/// <summary>
-/// Shared item metadata for archive creation callbacks.
-/// Used by both in-memory and disk-based update callbacks to avoid
-/// duplicating the property-filling switch statement.
-/// </summary>
 internal readonly record struct ArchiveItemProperties(
     string Name, ulong Size, uint Attributes,
     long CreationTime, long AccessTime, long ModifiedTime)
@@ -682,9 +653,6 @@ internal readonly record struct ArchiveItemProperties(
     }
 }
 
-/// <summary>
-/// Describes a single item in the merged output for archive update operations.
-/// </summary>
 internal record MergeItem
 {
     public uint? SourceIndex { get; init; }
@@ -694,11 +662,6 @@ internal record MergeItem
     public bool IsNew { get; init; }
 }
 
-/// <summary>
-/// Unified archive callback for both creation and update operations.
-/// Handles copy (unchanged), new, and replace semantics for 7-Zip's IArchiveUpdateCallback.
-/// When sourceArchive is null, all items are treated as new (archive creation).
-/// </summary>
 [GeneratedComClass]
 internal partial class MergeUpdateCallback : UpdateCallbackBase
 {

@@ -49,8 +49,6 @@ public class CodecBenchmark
     public IEnumerable<string> Categories =>
         TestFiles.Select(t => t.Category);
 
-    // ── LZMA2 ──
-
     [Benchmark]
     [BenchmarkCategory("Compress")]
     [ArgumentsSource(nameof(Categories))]
@@ -60,8 +58,6 @@ public class CodecBenchmark
         Lzma2Codec.Compress(new MemoryStream(this.testData[data]), output);
         return output.Length;
     }
-
-    // ── PPMd ──
 
     [Benchmark]
     [BenchmarkCategory("Compress")]
@@ -73,8 +69,6 @@ public class CodecBenchmark
         return output.Length;
     }
 
-    // ── Zstd ──
-
     [Benchmark]
     [BenchmarkCategory("Compress")]
     [ArgumentsSource(nameof(Categories))]
@@ -84,8 +78,6 @@ public class CodecBenchmark
         ZstdCodec.Compress(new MemoryStream(this.testData[data]), output);
         return output.Length;
     }
-
-    // ── Brotli ──
 
     [Benchmark]
     [BenchmarkCategory("Compress")]
@@ -97,8 +89,6 @@ public class CodecBenchmark
         return output.Length;
     }
 
-    // ── LZ4 ──
-
     [Benchmark]
     [BenchmarkCategory("Compress")]
     [ArgumentsSource(nameof(Categories))]
@@ -108,8 +98,6 @@ public class CodecBenchmark
         Lz4Codec.Compress(new MemoryStream(this.testData[data]), output);
         return output.Length;
     }
-
-    // ── Decompression benchmarks ──
 
     private Dictionary<string, Dictionary<string, byte[]>> compressedData = null!;
 

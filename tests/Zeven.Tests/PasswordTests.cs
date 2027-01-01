@@ -18,7 +18,6 @@ public class PasswordTests
         using var lib = ZevenLibrary.Load(DllPath);
         var format = lib.Formats.First(f => f.Name == "7z");
 
-        // Create encrypted archive
         byte[] archiveBytes;
         using (var outStream = new MemoryStream())
         {
@@ -26,7 +25,6 @@ public class PasswordTests
             archiveBytes = outStream.ToArray();
         }
 
-        // Read back with correct password
         using var inStream = new MemoryStream(archiveBytes);
         using var handle = lib.OpenArchive(format.ClassId, inStream, password: password);
 
@@ -55,7 +53,6 @@ public class PasswordTests
         using var inStream = new MemoryStream(archiveBytes);
         using var handle = lib.OpenArchive(format.ClassId, inStream, password: "wrong");
 
-        // With wrong password, extraction now throws ArchiveExtractionException
         var ex = Assert.Throws<ArchiveExtractionException>(() => handle.ExtractAll());
         Assert.All(ex.Failures, f => Assert.NotEqual(ExtractionResult.OK, f.Result));
     }

@@ -1,12 +1,9 @@
 namespace Zeven;
 
-/// <summary>Options for standalone .lz4 archive creation.</summary>
 public class Lz4ArchiveCreateOptions : IArchiveCreateOptions
 {
-    /// <summary>Compression level.</summary>
     public int? Level { get; init; }
 
-    /// <summary>Number of CPU threads.</summary>
     public int? NumThreads { get; init; }
 
     public IEnumerable<(string Name, object Value)> GetProperties()

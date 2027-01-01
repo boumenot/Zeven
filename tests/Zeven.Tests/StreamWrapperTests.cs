@@ -7,17 +7,14 @@ public class InStreamWrapperTests
     [Fact]
     public void Read_ReturnsData()
     {
-        // Arrange
         byte[] sourceData = new byte[] { 1, 2, 3, 4, 5 };
         var stream = new MemoryStream(sourceData);
         var wrapper = new InStreamWrapper(stream);
         byte[] buffer = new byte[5];
 
-        // Act
         int hr = NativeCall.Read(wrapper, buffer, (uint)buffer.Length, out uint processed);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(5u, processed);
         Assert.Equal(sourceData, buffer);
     }
@@ -25,65 +22,53 @@ public class InStreamWrapperTests
     [Fact]
     public void Read_ZeroSize_ReturnsZero()
     {
-        // Arrange
         var stream = new MemoryStream(new byte[] { 1, 2, 3 });
         var wrapper = new InStreamWrapper(stream);
 
         byte[] buffer = new byte[10];
 
-        // Act
         int hr = NativeCall.Read(wrapper, buffer, 0, out uint processed);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(0u, processed);
     }
 
     [Fact]
     public void Read_AtEnd_ReturnsZeroProcessed()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new InStreamWrapper(stream);
         byte[] buffer = new byte[10];
 
-        // Act
         int hr = NativeCall.Read(wrapper, buffer, (uint)buffer.Length, out uint processed);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(0u, processed);
     }
 
     [Fact]
     public void Seek_SetsPosition()
     {
-        // Arrange
         byte[] data = new byte[] { 0, 1, 2, 3, 4, 5 };
         var stream = new MemoryStream(data);
         var wrapper = new InStreamWrapper(stream);
 
-        // Act
         int hr = wrapper.Seek(3, (uint)SeekOrigin.Begin, nint.Zero);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(3, stream.Position);
     }
 
     [Fact]
     public void Seek_ReturnsNewPosition()
     {
-        // Arrange
         byte[] data = new byte[] { 0, 1, 2, 3, 4, 5 };
         var stream = new MemoryStream(data);
         var wrapper = new InStreamWrapper(stream);
 
-        // Act
         int hr = NativeCall.Seek(wrapper, 5, SeekOrigin.Begin, out ulong newPos);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(5UL, newPos);
     }
 }
@@ -93,16 +78,13 @@ public class OutStreamWrapperTests
     [Fact]
     public void Write_WritesData()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
         byte[] dataToWrite = new byte[] { 10, 20, 30, 40, 50 };
 
-        // Act
         int hr = NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out uint processed);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(5u, processed);
         Assert.Equal(dataToWrite, stream.ToArray());
     }
@@ -110,16 +92,13 @@ public class OutStreamWrapperTests
     [Fact]
     public void Write_ZeroSize_WritesNothing()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
         byte[] dataToWrite = new byte[] { 10, 20, 30 };
 
-        // Act
         int hr = NativeCall.Write(wrapper, dataToWrite, 0, out uint processed);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(0u, processed);
         Assert.Empty(stream.ToArray());
     }
@@ -127,85 +106,68 @@ public class OutStreamWrapperTests
     [Fact]
     public void Write_ProcessedSize_MatchesInput()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
         byte[] dataToWrite = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
 
-        // Act
         int hr = NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out uint processed);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal((uint)dataToWrite.Length, processed);
     }
 
     [Fact]
     public void Seek_SetsPosition()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
         byte[] dataToWrite = new byte[] { 1, 2, 3, 4, 5 };
 
-        // Write some data first
         NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out _);
 
-        // Act
         int hr = wrapper.Seek(2, (uint)SeekOrigin.Begin, nint.Zero);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(2, stream.Position);
     }
 
     [Fact]
     public void Seek_ReturnsNewPosition()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
 
-        // Act
         int hr = NativeCall.Seek(wrapper, 10, SeekOrigin.Begin, out ulong newPos);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(10UL, newPos);
     }
 
     [Fact]
     public void SetSize_SetsStreamLength()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
 
-        // Act
         int hr = wrapper.SetSize(100);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(100L, stream.Length);
     }
 
     [Fact]
     public void SetSize_Truncates()
     {
-        // Arrange
         var stream = new MemoryStream();
         var wrapper = new OutStreamWrapper(stream);
         byte[] dataToWrite = new byte[100];
         Array.Fill(dataToWrite, (byte)42);
 
-        // Write 100 bytes
         NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out _);
 
-        // Act
         int hr = wrapper.SetSize(50);
 
-        // Assert
-        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0, hr);
         Assert.Equal(50L, stream.Length);
     }
 }

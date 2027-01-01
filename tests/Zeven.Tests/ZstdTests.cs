@@ -215,7 +215,6 @@ public class ZstdStreamTests
         using var compressed = new MemoryStream();
         using (var compressor = new ZstdStream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
-            // Write nothing
         }
 
         compressed.Position = 0;
@@ -324,7 +323,6 @@ public class ZstdStreamTests
         {
             compressor.Write(data);
             compressor.Flush();
-            // Write more after flush
             compressor.Write(data);
         }
 
@@ -344,7 +342,7 @@ public class ZstdStreamTests
     {
         using var compressed = new MemoryStream();
         using var compressor = new ZstdStream(compressed, CompressionMode.Compress, leaveOpen: true);
-        compressor.Flush(); // flush with empty buffer — should not throw or emit data
+        compressor.Flush();
         Assert.Equal(0, compressed.Length);
     }
 
@@ -356,7 +354,7 @@ public class ZstdStreamTests
         compressed.Position = 0;
 
         using var decompressor = new ZstdStream(compressed, CompressionMode.Decompress);
-        decompressor.Flush(); // should be a no-op, not throw
+        decompressor.Flush();
     }
 
     [Fact]
@@ -364,6 +362,6 @@ public class ZstdStreamTests
     {
         var stream = new ZstdStream(new MemoryStream(), CompressionMode.Compress);
         stream.Dispose();
-        stream.Dispose(); // should not throw
+        stream.Dispose();
     }
 }
