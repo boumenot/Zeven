@@ -2,8 +2,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Zeven.Interop;
 
-#pragma warning disable CS9191 // Marshal.QueryInterface takes ref Guid, not in Guid
-
 namespace Zeven;
 
 internal static class Codec
@@ -16,11 +14,11 @@ internal static class Codec
 
         nint inCcw = cw.GetOrCreateComInterfaceForObject(inWrapper, CreateComInterfaceFlags.None);
         Guid iidSeqIn = Iid.ISequentialInStream;
-        Marshal.QueryInterface(inCcw, ref iidSeqIn, out nint inPtr);
+        Marshal.QueryInterface(inCcw, in iidSeqIn, out nint inPtr);
 
         nint outCcw = cw.GetOrCreateComInterfaceForObject(outWrapper, CreateComInterfaceFlags.None);
         Guid iidSeqOut = Iid.ISequentialOutStream;
-        Marshal.QueryInterface(outCcw, ref iidSeqOut, out nint outPtr);
+        Marshal.QueryInterface(outCcw, in iidSeqOut, out nint outPtr);
 
         try
         {
@@ -116,7 +114,7 @@ internal static class Codec
         try
         {
             Guid iidSetProps = Iid.ICompressSetCoderProperties;
-            Marshal.QueryInterface(encoderPtr, ref iidSetProps, out nint setPropsPtr);
+            Marshal.QueryInterface(encoderPtr, in iidSetProps, out nint setPropsPtr);
             if (setPropsPtr != nint.Zero)
             {
                 try
@@ -132,7 +130,7 @@ internal static class Codec
             }
 
             Guid iidWriteProps = Iid.ICompressWriteCoderProperties;
-            Marshal.QueryInterface(encoderPtr, ref iidWriteProps, out nint writePropsPtr);
+            Marshal.QueryInterface(encoderPtr, in iidWriteProps, out nint writePropsPtr);
             if (writePropsPtr != nint.Zero)
             {
                 try
@@ -144,7 +142,7 @@ internal static class Codec
                     nint outCcw = cw.GetOrCreateComInterfaceForObject(
                         outWrapper, CreateComInterfaceFlags.None);
                     Guid iidSeqOut = Iid.ISequentialOutStream;
-                    Marshal.QueryInterface(outCcw, ref iidSeqOut, out nint outPtr);
+                    Marshal.QueryInterface(outCcw, in iidSeqOut, out nint outPtr);
 
                     try
                     {
@@ -195,7 +193,7 @@ internal static class Codec
         try
         {
             Guid iidSetProps = Iid.ICompressSetCoderProperties;
-            Marshal.QueryInterface(encoderPtr, ref iidSetProps, out nint setPropsPtr);
+            Marshal.QueryInterface(encoderPtr, in iidSetProps, out nint setPropsPtr);
             if (setPropsPtr != nint.Zero)
             {
                 try
@@ -239,7 +237,7 @@ internal static class Codec
         try
         {
             Guid iidSetDecProps = Iid.ICompressSetDecoderProperties2;
-            Marshal.QueryInterface(decoderPtr, ref iidSetDecProps, out nint setDecPropsPtr);
+            Marshal.QueryInterface(decoderPtr, in iidSetDecProps, out nint setDecPropsPtr);
             if (setDecPropsPtr != nint.Zero)
             {
                 try

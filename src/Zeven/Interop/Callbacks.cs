@@ -2,8 +2,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Zeven;
 
-#pragma warning disable CS9191 // Marshal.QueryInterface takes ref Guid, not in Guid
-
 namespace Zeven.Interop;
 
 [GeneratedComClass]
@@ -218,7 +216,7 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
 
         nint ccw = this.comWrappers.GetOrCreateComInterfaceForObject(wrapper, CreateComInterfaceFlags.None);
         Guid iid = Iid.ISequentialOutStream;
-        Marshal.QueryInterface(ccw, ref iid, out outStream);
+        Marshal.QueryInterface(ccw, in iid, out outStream);
         Marshal.Release(ccw);
         return 0;
     }
@@ -337,7 +335,7 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
 
         nint ccw = this.comWrappers.GetOrCreateComInterfaceForObject(wrapper, CreateComInterfaceFlags.None);
         Guid iid = Iid.ISequentialOutStream;
-        Marshal.QueryInterface(ccw, ref iid, out outStream);
+        Marshal.QueryInterface(ccw, in iid, out outStream);
         Marshal.Release(ccw);
         return 0;
     }
@@ -444,7 +442,7 @@ public abstract class UpdateCallbackBase : IArchiveUpdateCallback, ICryptoGetTex
         nint ccw = this.comWrappers.GetOrCreateComInterfaceForObject(wrapper,
                 CreateComInterfaceFlags.None);
         Guid iid = Iid.ISequentialInStream;
-        Marshal.QueryInterface(ccw, ref iid, out inStream);
+        Marshal.QueryInterface(ccw, in iid, out inStream);
         Marshal.Release(ccw);
         return 0;
     }
@@ -557,7 +555,7 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
 
         nint ccw = this.comWrappers.GetOrCreateComInterfaceForObject(wrapper, CreateComInterfaceFlags.None);
         Guid iid = Iid.ISequentialOutStream;
-        Marshal.QueryInterface(ccw, ref iid, out outStream);
+        Marshal.QueryInterface(ccw, in iid, out outStream);
         Marshal.Release(ccw);
         return 0;
     }

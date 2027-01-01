@@ -4,8 +4,6 @@ using System.Runtime.InteropServices.Marshalling;
 using Zeven;
 using Zeven.Interop;
 
-#pragma warning disable CS9191 // Marshal.QueryInterface takes ref Guid, not in Guid
-
 string DllPath = Environment.GetEnvironmentVariable("ZEVEN_7Z_DLL_PATH")
     ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "bin", "7z.dll"));
 string ExePath = Path.Combine(Path.GetDirectoryName(DllPath)!, "7za.exe");
@@ -111,11 +109,11 @@ var openCallback = new ArchiveOpenCallback();
 // GetOrCreateComInterfaceForObject returns IUnknown*; Open needs the specific interface pointers.
 nint streamCcw = comWrappers.GetOrCreateComInterfaceForObject(inStream, CreateComInterfaceFlags.None);
 Guid iidInStream = Iid.IInStream;
-Marshal.QueryInterface(streamCcw, ref iidInStream, out nint streamPtr);
+Marshal.QueryInterface(streamCcw, in iidInStream, out nint streamPtr);
 
 nint callbackCcw = comWrappers.GetOrCreateComInterfaceForObject(openCallback, CreateComInterfaceFlags.None);
 Guid iidCallback = Iid.IArchiveOpenCallback;
-Marshal.QueryInterface(callbackCcw, ref iidCallback, out nint callbackPtr);
+Marshal.QueryInterface(callbackCcw, in iidCallback, out nint callbackPtr);
 
 ulong scanSize = 1 << 23;
 // SAFETY: IInArchive::Open reads the const UInt64* maxCheckStartPosition only during
