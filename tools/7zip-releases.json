@@ -1,0 +1,38 @@
+{
+  "releases": [
+    {
+      "name": "7-Zip-ZS",
+      "repository": "7-Zip-ZS/7-Zip-zstd",
+      "tag": "v26.05-v1.5.7-R1",
+      "testFilter": null,
+      "assets": [
+        {
+          "pattern": "^7z[0-9.]+-zstd-x64\\.exe$",
+          "name": "7z26.05-zstd-x64.exe",
+          "sha256": "430e398037520a52a35dedf45472eb3ea62073b7bf53bfdd37d2b663f50f5530",
+          "files": { "7z.dll": "7z.dll", "7za.exe": "7za.exe", "7z.exe": "7z.exe" }
+        }
+      ]
+    },
+    {
+      "name": "7-Zip",
+      "repository": "ip7z/7zip",
+      "tag": "26.07",
+      "testFilter": "Requires!=7-Zip-ZS",
+      "assets": [
+        {
+          "pattern": "^7z[0-9]+-x64\\.exe$",
+          "name": "7z2607-x64.exe",
+          "sha256": "8e060d5a418d7f546bfe731676c8eccf7955f529f17b15a33bf4059200c37e49",
+          "files": { "7z.dll": "7z.dll", "7z.exe": "7z.exe" }
+        },
+        {
+          "pattern": "^7z[0-9]+-extra\\.7z$",
+          "name": "7z2607-extra.7z",
+          "sha256": "085ccc68e773f0ab98de0cd67460f1cc942c43302182e1c03f2b909de7886f4b",
+          "files": { "x64/7za.exe": "7za.exe" }
+        }
+      ]
+    }
+  ]
+}

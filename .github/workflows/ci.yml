@@ -8,11 +8,17 @@ on:
 
 jobs:
   build:
+    name: build (${{ matrix.release }})
     runs-on: windows-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [7-Zip-ZS, 7-Zip]
     env:
-      ZEVEN_7Z_DLL_PATH: ${{ github.workspace }}\.7z\7z.dll
+      ZEVEN_7Z_RELEASE: ${{ matrix.release }}
+      ZEVEN_7Z_DLL_PATH: ${{ github.workspace }}\.7z\${{ matrix.release }}\7z.dll
 
     steps:
       - uses: actions/checkout@v6
@@ -27,38 +33,11 @@ jobs:
         with:
           just-version: '1.60.0'
 
-      - name: Cache 7z.dll
-        id: cache-7z
+      - name: Cache 7-Zip
         uses: actions/cache@v5
         with:
-          path: .7z
-          key: 7z-dll-win-x64-v26.01.0
-
-      - name: Cache ghr
-        if: steps.cache-7z.outputs.cache-hit != 'true'
-        id: cache-ghr
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~\.local\pipx\venvs\ghr-bin
-            ~\.local\bin\ghr.exe
-          key: ghr-bin-0.3.0
-
-      - name: Install ghr
-        if: steps.cache-7z.outputs.cache-hit != 'true' && steps.cache-ghr.outputs.cache-hit != 'true'
-        run: pipx install ghr-bin==0.3.0
-
-      - name: Download and verify 7z.dll
-        if: steps.cache-7z.outputs.cache-hit != 'true'
-        run: |
-          ghr download boumenot/7-Zip-zstd/7z-dll-win-x64.zip@v26.01.0 --extract .7z
-          if ($LASTEXITCODE -ne 0) {
-            throw "ghr verification failed for 7z-dll-win-x64.zip (exit code $LASTEXITCODE)"
-          }
-          ghr download boumenot/7-Zip-zstd/7za-win-x64.zip@v26.01.0 --extract .7z
-          if ($LASTEXITCODE -ne 0) {
-            throw "ghr verification failed for 7za-win-x64.zip (exit code $LASTEXITCODE)"
-          }
+          path: .7z/${{ matrix.release }}
+          key: 7z-${{ matrix.release }}-win-x64-${{ hashFiles('tools/7zip-releases.json') }}
 
       - name: Setup
         run: just setup
@@ -67,4 +46,9 @@ jobs:
         run: just check
 
       - name: Test
-        run: just test --configuration Release --no-build
+        run: |
+          $filter = dotnet tools/SevenZipReleases/bin/Release/net10.0/zeven-7zip.dll test-filter $env:ZEVEN_7Z_RELEASE
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $testArgs = @('--configuration', 'Release', '--no-build')
+          if ($filter) { $testArgs += '--filter', $filter }
+          just test @testArgs

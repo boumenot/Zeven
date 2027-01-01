@@ -4,6 +4,7 @@ using Zeven.Interop;
 
 namespace Zeven.Tests;
 
+[Trait(Requires.Name, Requires.SevenZipZs)]
 public class ZstdCodecTests
 {
     static string DllPath => TestPaths.DllPath;
@@ -101,6 +102,7 @@ public class ZstdCodecTests
     }
 }
 
+[Trait(Requires.Name, Requires.SevenZipZs)]
 public class ZstdStreamTests
 {
     static string DllPath => TestPaths.DllPath;

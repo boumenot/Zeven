@@ -42,6 +42,59 @@ public class ArchiveCreateTests
     }
 
     [Fact]
+    public void CreateArchive_7z_UpstreamCliTestsAndExtractsIdenticalContent()
+    {
+        var files = new Dictionary<string, byte[]>
+        {
+            ["hello.txt"] = "Hello, upstream 7-Zip!"u8.ToArray(),
+            ["sub/data.bin"] = Enumerable.Range(0, 4096).Select(i => (byte)(i * 31)).ToArray(),
+        };
+        var tempDir = Path.Combine(Path.GetTempPath(), $"7zupstream_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var archivePath = Path.Combine(tempDir, "zeven.7z");
+            using (var lib = ZevenLibrary.Load(DllPath))
+            using (var output = File.Create(archivePath))
+            {
+                lib.CreateArchive("7z", output, files);
+            }
+
+            var outDir = Path.Combine(tempDir, "out");
+            RunUpstreamCli("t", archivePath);
+            RunUpstreamCli("x", archivePath, "-o" + outDir, "-y");
+
+            foreach (var (name, expected) in files)
+            {
+                Assert.Equal(expected, File.ReadAllBytes(Path.Combine(outDir, name)));
+            }
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    static void RunUpstreamCli(params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(TestPaths.ExePath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0,
+            $"{TestPaths.ExePath} {string.Join(' ', arguments)} exited {process.ExitCode}:\n{stdout.Result}{stderr}");
+    }
+
+    [Fact]
     public void CreateArchive_EmptyFile_RoundTrips()
     {
         var files = new Dictionary<string, byte[]>
@@ -390,6 +443,7 @@ public class ArchiveCreateTests
     }
 
     [Theory]
+    [Trait(Requires.Name, Requires.SevenZipZs)]
     [InlineData(1)]
     [InlineData(6)]
     [InlineData(9)]
@@ -409,6 +463,7 @@ public class ArchiveCreateTests
     }
 
     [Theory]
+    [Trait(Requires.Name, Requires.SevenZipZs)]
     [InlineData(1, null)]
     [InlineData(9, 1)]
     [InlineData(3, null)]

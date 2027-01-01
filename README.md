@@ -498,26 +498,43 @@ The chunk buffer is rented from `ArrayPool<byte>` to avoid LOH allocations. Code
 ## Building
 
 On Windows x64, install the .NET 10 SDK, PowerShell 7.5 or newer (`pwsh`),
-and `just`. PowerShell must allow local scripts; the recipes do not change
-your execution policy.
+`just` and 7-Zip. PowerShell must allow local scripts; the recipes do not
+change your execution policy.
 
 ```powershell
 winget install --id Casey.Just --exact
+winget install --id 7zip.7zip --exact
 ```
 
-Run `just` from the checkout to see the commands. `just setup` checks for
-`7z.dll` at `bin\7z.dll` in the repository and restores NuGet
-packages. To use another location, set `ZEVEN_7Z_DLL_PATH` in your PowerShell
-session before running setup:
+Zeven is tested against two pinned Windows x64 releases, listed in
+`tools\7zip-releases.json`:
+
+- [7-Zip ZS v26.05-v1.5.7-R1](https://github.com/7-Zip-ZS/7-Zip-zstd/releases/tag/v26.05-v1.5.7-R1),
+  the default, which adds the Zstd, Brotli and LZ4 codecs.
+- Stock [7-Zip 26.07](https://github.com/ip7z/7zip/releases/tag/26.07). It
+  lacks those codecs, so tests that need them carry `Requires=7-Zip-ZS` and
+  are filtered out.
+
+Run `just` from the checkout to see the commands. `just setup` downloads the
+pinned 7-Zip ZS release into `bin`, checks each asset's SHA-256, extracts
+`7z.dll`, `7za.exe` and `7z.exe` with the installed 7-Zip, and restores NuGet
+packages. It downloads only when `bin` lacks that exact release. It never
+replaces a 7-Zip file it didn't put there or that has changed since, and it
+skips the download when `ZEVEN_7Z_DLL_PATH` names a file other than `7z.dll`. To use another location, set
+`ZEVEN_7Z_DLL_PATH` before running setup; to test stock 7-Zip, also set
+`ZEVEN_7Z_RELEASE`:
 
 ```powershell
-$env:ZEVEN_7Z_DLL_PATH = 'C:\path\to\7z.dll'
+$env:ZEVEN_7Z_DLL_PATH = "$PWD\.7z\7-Zip\7z.dll"
+$env:ZEVEN_7Z_RELEASE = '7-Zip'
 just setup
+just test --filter 'Requires!=7-Zip-ZS'
 ```
 
-For the full test suite and the CLI demo, use the Windows x64 `7z.dll` and
-`7za.exe` from [7-Zip-zstd v26.01.0](https://github.com/boumenot/7-Zip-zstd/releases/tag/v26.01.0),
-as CI does. Keep `7za.exe` next to the DLL.
+Tests and the CLI demo expect `7za.exe` next to the DLL. To bump a release,
+update its tag, asset names and SHA-256 values together in
+`tools\7zip-releases.json`. CI tests both releases and caches each by that
+file's hash, so a bump downloads once.
 
 - `just build` builds the solution; `just test` runs the test suite.
 - `just fmt` applies the .NET formatter; `just check` runs a Release rebuild
@@ -525,6 +542,13 @@ as CI does. Keep `7za.exe` next to the DLL.
 - `just verify` runs the CLI demo after `just build --configuration Release`.
   The demo creates and opens a sample archive, or uses an existing `.7z`
   archive when you pass its path: `just verify 'C:\path with spaces\sample.7z'`.
+- `just verify --latest` checks whatever 7-Zip ZS and stock 7-Zip have released
+  most recently, also after a Release build. For each, it downloads the
+  release into `.7z\latest\<release>\<tag>` once, checks GitHub's SHA-256
+  digest, runs the CLI demo and the test suite (filtered for stock 7-Zip),
+  and prints the tag, digests and results. It exits non-zero if any run
+  fails. GitHub API calls are logged to `.7z\latest\latest.log`; set
+  `GH_TOKEN` to avoid the unauthenticated rate limit.
 - `just bench --help` shows benchmark options. See [BENCHMARKS.md](BENCHMARKS.md)
   for the dataset requirements.
 
