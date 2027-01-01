@@ -13,21 +13,9 @@ namespace Zeven;
 public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new()
 {
     private readonly Stream innerStream;
-    private readonly CompressionMode mode;
     private readonly bool leaveOpen;
-    private readonly int chunkSize;
+    private readonly ModeState state;
     private bool disposed;
-
-    private readonly TOptions? options;
-    private readonly byte[]? propertyHeader;
-    private byte[]? chunkBuffer;
-    private int chunkBufferUsed;
-    private bool headerWritten;
-
-    private readonly ulong decompressCodecId;
-    private readonly byte[]? decompressPropertyHeader;
-    private MemoryStream? decompressedBuffer;
-    private bool eof;
 
     public ZevenStream(Stream stream, CompressionMode mode, bool leaveOpen = false)
         : this(stream, mode, default, leaveOpen) { }
@@ -36,32 +24,14 @@ public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new(
             bool leaveOpen = false)
     {
         this.innerStream = stream;
-        this.mode = mode;
         this.leaveOpen = leaveOpen;
-
-        if (mode == CompressionMode.Compress)
-        {
-            this.options = options ?? new TOptions();
-            this.propertyHeader = Codec.CapturePropertyHeader(this.options);
-            this.chunkSize = this.options.ChunkSize;
-            if (this.chunkSize <= 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(options), "ChunkSize must be positive.");
-            }
-            this.chunkBuffer = ArrayPool<byte>.Shared.Rent(this.chunkSize);
-            this.chunkBufferUsed = 0;
-            this.headerWritten = false;
-        }
-        else
-        {
-            this.decompressCodecId = new TOptions().CodecId;
-            this.decompressPropertyHeader = ZevenFormat.ReadHeaderAndValidateCodec(
-                    stream, this.decompressCodecId);
-        }
+        this.state = mode == CompressionMode.Compress
+            ? new CompressState(stream, options ?? new TOptions())
+            : new DecompressState(stream);
     }
 
-    public override bool CanRead => this.mode == CompressionMode.Decompress && !this.disposed;
-    public override bool CanWrite => this.mode == CompressionMode.Compress && !this.disposed;
+    public override bool CanRead => this.state is DecompressState && !this.disposed;
+    public override bool CanWrite => this.state is CompressState && !this.disposed;
     public override bool CanSeek => false;
     public override long Length => throw new NotSupportedException();
     public override long Position
@@ -72,65 +42,31 @@ public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new(
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        if (this.mode != CompressionMode.Decompress)
+        if (this.state is not DecompressState decompress)
         {
             throw new InvalidOperationException("Cannot read in compress mode");
         }
+        ObjectDisposedException.ThrowIf(this.disposed, this);
 
-        int totalRead = 0;
-        while (totalRead < count)
-        {
-            if (this.decompressedBuffer != null
-                && this.decompressedBuffer.Position < this.decompressedBuffer.Length)
-            {
-                int available = (int)(this.decompressedBuffer.Length
-                    - this.decompressedBuffer.Position);
-                int toRead = Math.Min(available, count - totalRead);
-                this.decompressedBuffer.Read(buffer, offset + totalRead, toRead);
-                totalRead += toRead;
-                continue;
-            }
-
-            if (this.eof)
-            {
-                break;
-            }
-
-            this.LoadNextChunk();
-        }
-
-        return totalRead;
+        return decompress.Read(buffer, offset, count);
     }
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        if (this.mode != CompressionMode.Compress)
+        if (this.state is not CompressState compress)
         {
             throw new InvalidOperationException("Cannot write in decompress mode");
         }
+        ObjectDisposedException.ThrowIf(this.disposed, this);
 
-        while (count > 0)
-        {
-            var chunk = this.chunkBuffer ?? throw new ObjectDisposedException(this.GetType().Name);
-            int space = this.chunkSize - this.chunkBufferUsed;
-            int toCopy = Math.Min(space, count);
-            Buffer.BlockCopy(buffer, offset, chunk, this.chunkBufferUsed, toCopy);
-            this.chunkBufferUsed += toCopy;
-            offset += toCopy;
-            count -= toCopy;
-
-            if (this.chunkBufferUsed == this.chunkSize)
-            {
-                this.FlushChunk();
-            }
-        }
+        compress.Write(buffer, offset, count);
     }
 
     public override void Flush()
     {
-        if (this.mode == CompressionMode.Compress)
+        if (this.state is CompressState compress && !this.disposed)
         {
-            this.FlushChunk();
+            compress.FlushChunk();
         }
     }
 
@@ -150,30 +86,14 @@ public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new(
         {
             try
             {
-                if (this.mode == CompressionMode.Compress)
+                if (this.state is CompressState compress)
                 {
-                    this.FlushChunk();
-
-                    if (!this.headerWritten)
-                    {
-                        ZevenFormat.WriteHeader(this.innerStream,
-                                this.options!.CodecId, this.propertyHeader!);
-                        this.headerWritten = true;
-                    }
-
-                    ZevenFormat.WriteEndMarker(this.innerStream);
+                    compress.Finish();
                 }
             }
             finally
             {
-                if (this.chunkBuffer != null)
-                {
-                    ArrayPool<byte>.Shared.Return(this.chunkBuffer);
-                    this.chunkBuffer = null;
-                }
-
-                this.decompressedBuffer?.Dispose();
-                this.decompressedBuffer = null;
+                this.state.ReleaseBuffers();
 
                 if (!this.leaveOpen)
                 {
@@ -185,48 +105,167 @@ public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new(
         base.Dispose(disposing);
     }
 
-    private void FlushChunk()
+    private abstract class ModeState
     {
-        if (this.chunkBufferUsed == 0)
-        {
-            return;
-        }
-
-        if (!this.headerWritten)
-        {
-            ZevenFormat.WriteHeader(this.innerStream,
-                    this.options!.CodecId, this.propertyHeader!);
-            this.headerWritten = true;
-        }
-
-        using var inputStream = new MemoryStream(
-            this.chunkBuffer!, 0, this.chunkBufferUsed, writable: false);
-        using var compressed = new MemoryStream();
-        Codec.CompressBlock(this.options!, this.propertyHeader!, inputStream, compressed);
-
-        ZevenFormat.WriteChunk(this.innerStream, this.chunkBufferUsed,
-                compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
-
-        this.chunkBufferUsed = 0;
+        public abstract void ReleaseBuffers();
     }
 
-    private void LoadNextChunk()
+    private sealed class CompressState : ModeState
     {
-        var chunk = ZevenFormat.ReadChunk(this.innerStream);
-        if (chunk == null)
+        private readonly Stream output;
+        private readonly TOptions options;
+        private readonly byte[] propertyHeader;
+        private readonly int chunkSize;
+        private byte[]? chunkBuffer;
+        private int chunkBufferUsed;
+        private bool headerWritten;
+
+        public CompressState(Stream output, TOptions options)
         {
-            this.eof = true;
-            return;
+            this.output = output;
+            this.options = options;
+            this.propertyHeader = Codec.CapturePropertyHeader(options);
+            this.chunkSize = options.ChunkSize;
+            if (this.chunkSize <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "ChunkSize must be positive.");
+            }
+            this.chunkBuffer = ArrayPool<byte>.Shared.Rent(this.chunkSize);
         }
 
-        this.decompressedBuffer?.Dispose();
+        private byte[] ChunkBuffer =>
+            this.chunkBuffer ?? throw new ObjectDisposedException(nameof(ZevenStream<TOptions>));
 
-        using var compressedStream = new MemoryStream(chunk.Value.CompressedData);
-        var decompressed = new MemoryStream();
-        Codec.DecompressBlock(this.decompressPropertyHeader!, this.decompressCodecId,
-                compressedStream, decompressed, chunk.Value.UncompressedSize);
+        public void Write(byte[] buffer, int offset, int count)
+        {
+            while (count > 0)
+            {
+                int space = this.chunkSize - this.chunkBufferUsed;
+                int toCopy = Math.Min(space, count);
+                Buffer.BlockCopy(buffer, offset, this.ChunkBuffer, this.chunkBufferUsed, toCopy);
+                this.chunkBufferUsed += toCopy;
+                offset += toCopy;
+                count -= toCopy;
 
-        decompressed.Position = 0;
-        this.decompressedBuffer = decompressed;
+                if (this.chunkBufferUsed == this.chunkSize)
+                {
+                    this.FlushChunk();
+                }
+            }
+        }
+
+        public void FlushChunk()
+        {
+            if (this.chunkBufferUsed == 0)
+            {
+                return;
+            }
+
+            this.WriteHeaderOnce();
+
+            using var inputStream = new MemoryStream(
+                this.ChunkBuffer, 0, this.chunkBufferUsed, writable: false);
+            using var compressed = new MemoryStream();
+            Codec.CompressBlock(this.options, inputStream, compressed);
+
+            ZevenFormat.WriteChunk(this.output, this.chunkBufferUsed,
+                    compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
+
+            this.chunkBufferUsed = 0;
+        }
+
+        public void Finish()
+        {
+            this.FlushChunk();
+            this.WriteHeaderOnce();
+            ZevenFormat.WriteEndMarker(this.output);
+        }
+
+        public override void ReleaseBuffers()
+        {
+            if (this.chunkBuffer != null)
+            {
+                ArrayPool<byte>.Shared.Return(this.chunkBuffer);
+                this.chunkBuffer = null;
+            }
+        }
+
+        private void WriteHeaderOnce()
+        {
+            if (!this.headerWritten)
+            {
+                ZevenFormat.WriteHeader(this.output, this.options.CodecId, this.propertyHeader);
+                this.headerWritten = true;
+            }
+        }
+    }
+
+    private sealed class DecompressState : ModeState
+    {
+        private readonly Stream input;
+        private readonly ulong codecId;
+        private readonly byte[] propertyHeader;
+        private MemoryStream? decompressedBuffer;
+        private bool eof;
+
+        public DecompressState(Stream input)
+        {
+            this.input = input;
+            this.codecId = new TOptions().CodecId;
+            this.propertyHeader = ZevenFormat.ReadHeaderAndValidateCodec(input, this.codecId);
+        }
+
+        public int Read(byte[] buffer, int offset, int count)
+        {
+            int totalRead = 0;
+            while (totalRead < count)
+            {
+                if (this.decompressedBuffer != null
+                    && this.decompressedBuffer.Position < this.decompressedBuffer.Length)
+                {
+                    int available = (int)(this.decompressedBuffer.Length
+                        - this.decompressedBuffer.Position);
+                    int toRead = Math.Min(available, count - totalRead);
+                    this.decompressedBuffer.Read(buffer, offset + totalRead, toRead);
+                    totalRead += toRead;
+                    continue;
+                }
+
+                if (this.eof)
+                {
+                    break;
+                }
+
+                this.LoadNextChunk();
+            }
+
+            return totalRead;
+        }
+
+        public override void ReleaseBuffers()
+        {
+            this.decompressedBuffer?.Dispose();
+            this.decompressedBuffer = null;
+        }
+
+        private void LoadNextChunk()
+        {
+            var chunk = ZevenFormat.ReadChunk(this.input);
+            if (chunk == null)
+            {
+                this.eof = true;
+                return;
+            }
+
+            this.decompressedBuffer?.Dispose();
+
+            using var compressedStream = new MemoryStream(chunk.Value.CompressedData);
+            var decompressed = new MemoryStream();
+            Codec.DecompressBlock(this.propertyHeader, this.codecId,
+                    compressedStream, decompressed, chunk.Value.UncompressedSize);
+
+            decompressed.Position = 0;
+            this.decompressedBuffer = decompressed;
+        }
     }
 }

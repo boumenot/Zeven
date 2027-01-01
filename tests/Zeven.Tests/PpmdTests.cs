@@ -600,7 +600,7 @@ public class ZevenFormatTests
 
         var bogusOptions = new BogusCodecOptions();
         var ex = Assert.Throws<InvalidOperationException>(
-            () => Codec.CompressBlock(bogusOptions, new byte[5],
+            () => Codec.CompressBlock(bogusOptions,
                     new MemoryStream(), new MemoryStream()));
         Assert.Contains("Unknown", ex.Message);
         Assert.Contains("0xDEADBEEF", ex.Message);
