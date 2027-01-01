@@ -121,6 +121,23 @@ public class Lz4StreamTests
         Assert.Equal(original, result.ToArray());
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(12)]
+    public void RoundTrip_BoundaryLevels(int level)
+    {
+        var original = System.Text.Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("boundary level ", 500)));
+
+        using var compressed = new MemoryStream();
+        Lz4Codec.Compress(new MemoryStream(original), compressed, new Lz4Options { Level = level });
+
+        compressed.Position = 0;
+        using var decompressed = new MemoryStream();
+        Lz4Codec.Decompress(compressed, decompressed);
+
+        Assert.Equal(original, decompressed.ToArray());
+    }
+
     [Fact]
     public void MultipleChunks_RoundTrip()
     {
