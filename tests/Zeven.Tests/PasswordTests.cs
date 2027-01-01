@@ -6,6 +6,30 @@ public class PasswordTests
 {
     static string DllPath => TestPaths.DllPath;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Entries_ReportEncryption(bool encrypted)
+    {
+        const string fileName = "sample.txt";
+        var files = new Dictionary<string, byte[]>
+        {
+            [fileName] = "Sample content"u8.ToArray(),
+        };
+        var password = encrypted ? "fixture-password" : null;
+
+        using var lib = ZevenLibrary.Load(DllPath);
+        using var archive = new MemoryStream();
+        lib.CreateArchive("7z", archive, files, password: password);
+
+        archive.Position = 0;
+        using var handle = lib.OpenArchive("7z", archive, password: password);
+
+        var entry = Assert.Single(handle.Entries);
+        Assert.Equal(fileName, entry.Path);
+        Assert.Equal(encrypted, entry.IsEncrypted);
+    }
+
     [Fact]
     public void CreateEncrypted_RoundTrip_WithCorrectPassword()
     {
