@@ -7,7 +7,7 @@ namespace Zeven;
 internal static class ArchiveOptions
 {
     public static void ApplyProperties(nint archivePtr, StrategyBasedComWrappers cw,
-            List<(string Name, object Value)> props)
+            List<(string Name, PropertyValue Value)> props)
     {
         if (props.Count == 0) { return; }
 
@@ -30,7 +30,7 @@ internal static class ArchiveOptions
                 {
                     names[i] = Marshal.StringToBSTR(props[i].Name);
                     allocatedCount = i + 1;
-                    values[i] = PropVariant.FromObject(props[i].Value);
+                    values[i] = props[i].Value.ToPropVariant();
                 }
 
                 int hr;

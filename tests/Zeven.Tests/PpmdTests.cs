@@ -4,12 +4,8 @@ using Zeven.Interop;
 
 namespace Zeven.Tests;
 
-public class PpmdCodecTests
+public class PpmdCodecTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static PpmdCodecTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void RoundTrip_SmallData()
     {
@@ -144,12 +140,8 @@ public class PpmdCodecTests
     }
 }
 
-public class PpmdStreamTests
+public class PpmdStreamTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static PpmdStreamTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void WriteRead_RoundTrip()
     {
@@ -378,7 +370,7 @@ public class PpmdStreamTests
     }
 }
 
-public class ZevenFormatTests
+public class ZevenFormatTests : IClassFixture<ZevenLibraryFixture>
 {
     [Fact]
     public void WriteHeader_ReadHeader_RoundTrips()
@@ -572,8 +564,6 @@ public class ZevenFormatTests
     [Fact]
     public void CapturePropertyHeader_UnknownCodec_Throws()
     {
-        ZevenLibrary.Load(TestPaths.DllPath);
-
         var bogusOptions = new BogusCodecOptions();
         var ex = Assert.Throws<InvalidOperationException>(
             () => Codec.CapturePropertyHeader(bogusOptions));
@@ -584,8 +574,6 @@ public class ZevenFormatTests
     [Fact]
     public void DecompressBlock_UnknownCodec_Throws()
     {
-        ZevenLibrary.Load(TestPaths.DllPath);
-
         var ex = Assert.Throws<InvalidOperationException>(
             () => Codec.DecompressBlock(new byte[5], 0xDEADBEEF,
                     new MemoryStream(), new MemoryStream(), 0));
@@ -596,8 +584,6 @@ public class ZevenFormatTests
     [Fact]
     public void CompressBlock_UnknownCodec_Throws()
     {
-        ZevenLibrary.Load(TestPaths.DllPath);
-
         var bogusOptions = new BogusCodecOptions();
         var ex = Assert.Throws<InvalidOperationException>(
             () => Codec.CompressBlock(bogusOptions,
@@ -610,7 +596,7 @@ public class ZevenFormatTests
     {
         public ulong CodecId => 0xDEADBEEF;
         public int ChunkSize => 16 * 1024 * 1024;
-        public Dictionary<uint, object> GetProperties() => new();
+        public IReadOnlyDictionary<CoderPropId, PropertyValue> GetProperties() => new Dictionary<CoderPropId, PropertyValue>();
     }
 
     [Fact]

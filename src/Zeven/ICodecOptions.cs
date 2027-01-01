@@ -1,3 +1,5 @@
+using Zeven.Interop;
+
 namespace Zeven;
 
 public interface ICodecOptions
@@ -8,9 +10,5 @@ public interface ICodecOptions
     /// <summary>Maximum uncompressed bytes per chunk.</summary>
     int ChunkSize { get; }
 
-    /// <summary>
-    /// Returns the codec properties to set before encoding.
-    /// Keys are CoderPropId constants, values are uint or ulong.
-    /// </summary>
-    Dictionary<uint, object> GetProperties();
+    IReadOnlyDictionary<CoderPropId, PropertyValue> GetProperties();
 }

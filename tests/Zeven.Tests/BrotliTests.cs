@@ -6,12 +6,8 @@ using BrotliStream = Zeven.BrotliStream;
 namespace Zeven.Tests;
 
 [Trait(Requires.Name, Requires.SevenZipZs)]
-public class BrotliCodecTests
+public class BrotliCodecTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static BrotliCodecTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void RoundTrip_SmallData()
     {
@@ -74,12 +70,8 @@ public class BrotliCodecTests
 }
 
 [Trait(Requires.Name, Requires.SevenZipZs)]
-public class BrotliStreamTests
+public class BrotliStreamTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static BrotliStreamTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void WriteAfterDispose_ThrowsObjectDisposedException()
     {

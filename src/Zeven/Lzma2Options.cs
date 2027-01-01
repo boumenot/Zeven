@@ -43,18 +43,16 @@ public class Lzma2Options : ICodecOptions
     /// <summary>Algorithm: 0=fast, 1=normal.</summary>
     public int? Algorithm { get; init; }
 
-    public Dictionary<uint, object> GetProperties()
+    public IReadOnlyDictionary<CoderPropId, PropertyValue> GetProperties()
     {
-        var props = new Dictionary<uint, object>
+        var props = new Dictionary<CoderPropId, PropertyValue>
         {
             [CoderPropId.Level] = (uint)this.Level
         };
 
         if (this.DictionarySize.HasValue)
         {
-            props[CoderPropId.DictionarySize] = this.DictionarySize.Value <= uint.MaxValue
-                ? (object)(uint)this.DictionarySize.Value
-                : (object)(ulong)this.DictionarySize.Value;
+            props[CoderPropId.DictionarySize] = PropertyValue.FromSize(this.DictionarySize.Value);
         }
         if (this.NumFastBytes.HasValue)
         {
@@ -66,9 +64,7 @@ public class Lzma2Options : ICodecOptions
         }
         if (this.BlockSize.HasValue)
         {
-            props[CoderPropId.BlockSize] = this.BlockSize.Value <= uint.MaxValue
-                ? (object)(uint)this.BlockSize.Value
-                : (object)(ulong)this.BlockSize.Value;
+            props[CoderPropId.BlockSize] = PropertyValue.FromSize(this.BlockSize.Value);
         }
         if (this.Algorithm.HasValue)
         {

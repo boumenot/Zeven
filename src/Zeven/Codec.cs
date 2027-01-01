@@ -54,34 +54,35 @@ internal static class Codec
     private static void ApplyProperties(ICodecOptions options, ICompressSetCoderProperties setProps)
     {
         var props = options.GetProperties();
-        if (props.Count == 0)
+        int count = props.Count;
+        if (count == 0)
         {
             return;
         }
 
-        Span<uint> propIds = stackalloc uint[props.Count];
-        Span<PropVariant> propVals = stackalloc PropVariant[props.Count];
+        Span<uint> propIds = stackalloc uint[count];
+        Span<PropVariant> propVals = stackalloc PropVariant[count];
 
         int allocatedCount = 0;
         try
         {
             foreach (var (propId, value) in props)
             {
-                propIds[allocatedCount] = propId;
-                propVals[allocatedCount] = PropVariant.FromObject(value);
+                propIds[allocatedCount] = (uint)propId;
+                propVals[allocatedCount] = value.ToPropVariant();
                 allocatedCount++;
             }
 
             int hr;
-            // SAFETY: SetCoderProperties reads `props.Count` elements from each array
-            // during the call only. Both spans are stack memory holding exactly that
-            // many elements.
+            // SAFETY: SetCoderProperties reads `allocatedCount` elements from each array
+            // during the call only. Both spans are stack memory of `count` elements, and
+            // their bounds-checked indexers keep `allocatedCount` at or below `count`.
             unsafe
             {
                 fixed (uint* pIds = propIds)
                 fixed (PropVariant* pVals = propVals)
                 {
-                    hr = setProps.SetCoderProperties((nint)pIds, (nint)pVals, (uint)props.Count);
+                    hr = setProps.SetCoderProperties((nint)pIds, (nint)pVals, (uint)allocatedCount);
                 }
             }
             Marshal.ThrowExceptionForHR(hr);

@@ -10,7 +10,7 @@ public class ZipCreateOptions : IArchiveCreateOptions
 
     public int? NumThreads { get; init; }
 
-    public IEnumerable<(string Name, object Value)> GetProperties()
+    public IEnumerable<(string Name, PropertyValue Value)> GetProperties()
     {
         if (this.Level.HasValue) { yield return (ArchivePropName.Level, (uint)this.Level.Value); }
         if (this.Method != null) { yield return (ArchivePropName.Method, this.Method); }
