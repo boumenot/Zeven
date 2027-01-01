@@ -15,24 +15,24 @@ public struct PropVariant
     [FieldOffset(6)] public ushort Reserved3;
 
     // Union — all at offset 8
-    [FieldOffset(8)] public int    IntValue;
-    [FieldOffset(8)] public uint   UIntValue;
-    [FieldOffset(8)] public long   LongValue;
-    [FieldOffset(8)] public ulong  ULongValue;
-    [FieldOffset(8)] public nint   PointerValue;
-    [FieldOffset(8)] public short  BoolValue;   // VARIANT_BOOL (-1 = true, 0 = false)
+    [FieldOffset(8)] public int IntValue;
+    [FieldOffset(8)] public uint UIntValue;
+    [FieldOffset(8)] public long LongValue;
+    [FieldOffset(8)] public ulong ULongValue;
+    [FieldOffset(8)] public nint PointerValue;
+    [FieldOffset(8)] public short BoolValue;   // VARIANT_BOOL (-1 = true, 0 = false)
 
     // VT constants
-    public const ushort VT_EMPTY    = 0;
-    public const ushort VT_I2       = 2;
-    public const ushort VT_I4       = 3;
-    public const ushort VT_BSTR     = 8;
-    public const ushort VT_BOOL     = 11;
-    public const ushort VT_UI1      = 17;
-    public const ushort VT_UI2      = 18;
-    public const ushort VT_UI4      = 19;
-    public const ushort VT_I8       = 20;
-    public const ushort VT_UI8      = 21;
+    public const ushort VT_EMPTY = 0;
+    public const ushort VT_I2 = 2;
+    public const ushort VT_I4 = 3;
+    public const ushort VT_BSTR = 8;
+    public const ushort VT_BOOL = 11;
+    public const ushort VT_UI1 = 17;
+    public const ushort VT_UI2 = 18;
+    public const ushort VT_UI4 = 19;
+    public const ushort VT_I8 = 20;
+    public const ushort VT_UI8 = 21;
     public const ushort VT_FILETIME = 64;
 
     /// <summary>Read a VT_BSTR value as a managed string. Returns null if not VT_BSTR.</summary>
@@ -112,58 +112,58 @@ public static partial class NativeMethods
 public static class PropId
 {
     public const uint kpidNoProperty = 0;
-    public const uint kpidPath       = 3;
-    public const uint kpidName       = 4;
-    public const uint kpidIsDir      = 6;
-    public const uint kpidSize       = 7;
-    public const uint kpidPackSize   = 8;
-    public const uint kpidAttrib     = 9;
-    public const uint kpidCTime      = 10;
-    public const uint kpidATime      = 11;
-    public const uint kpidMTime      = 12;
-    public const uint kpidEncrypted  = 14;
-    public const uint kpidCRC        = 19;
-    public const uint kpidIsAnti     = 21;
-    public const uint kpidMethod     = 22;
+    public const uint kpidPath = 3;
+    public const uint kpidName = 4;
+    public const uint kpidIsDir = 6;
+    public const uint kpidSize = 7;
+    public const uint kpidPackSize = 8;
+    public const uint kpidAttrib = 9;
+    public const uint kpidCTime = 10;
+    public const uint kpidATime = 11;
+    public const uint kpidMTime = 12;
+    public const uint kpidEncrypted = 14;
+    public const uint kpidCRC = 19;
+    public const uint kpidIsAnti = 21;
+    public const uint kpidMethod = 22;
 }
 
 /// <summary>Handler property IDs (NArchive::NHandlerPropID).</summary>
 public static class HandlerPropId
 {
-    public const uint kName       = 0;
-    public const uint kClassID    = 1;
-    public const uint kExtension  = 2;
-    public const uint kUpdate     = 4;
+    public const uint kName = 0;
+    public const uint kClassID = 1;
+    public const uint kExtension = 2;
+    public const uint kUpdate = 4;
 }
 
 /// <summary>Codec property IDs (NCoderPropID::EEnum from ICoder.h).</summary>
 public static class CoderPropId
 {
-    public const uint DefaultProp    = 0;
+    public const uint DefaultProp = 0;
     public const uint DictionarySize = 1;
     public const uint UsedMemorySize = 2;
-    public const uint Order          = 3;
-    public const uint BlockSize      = 4;
-    public const uint NumFastBytes   = 8;
-    public const uint NumPasses      = 11;
-    public const uint Algorithm      = 12;
-    public const uint NumThreads     = 13;
-    public const uint EndMarker      = 14;
-    public const uint Level          = 15;
-    public const uint ReduceSize     = 16;
+    public const uint Order = 3;
+    public const uint BlockSize = 4;
+    public const uint NumFastBytes = 8;
+    public const uint NumPasses = 11;
+    public const uint Algorithm = 12;
+    public const uint NumThreads = 13;
+    public const uint EndMarker = 14;
+    public const uint Level = 15;
+    public const uint ReduceSize = 16;
 }
 
 /// <summary>Codec method property IDs used with GetMethodProperty.</summary>
 public static class MethodPropId
 {
-    public const uint Id            = 0;  // VT_UI8 — codec ID (e.g., 0x21 for LZMA2)
-    public const uint Name          = 1;  // VT_BSTR
-    public const uint Decoder       = 2;  // VT_BSTR (binary GUID)
-    public const uint Encoder       = 3;  // VT_BSTR (binary GUID)
-    public const uint PackStreams    = 4;  // VT_UI4
-    public const uint UnpackStreams  = 5;  // VT_UI4
-    public const uint Description   = 6;  // VT_BSTR
+    public const uint Id = 0;  // VT_UI8 — codec ID (e.g., 0x21 for LZMA2)
+    public const uint Name = 1;  // VT_BSTR
+    public const uint Decoder = 2;  // VT_BSTR (binary GUID)
+    public const uint Encoder = 3;  // VT_BSTR (binary GUID)
+    public const uint PackStreams = 4;  // VT_UI4
+    public const uint UnpackStreams = 5;  // VT_UI4
+    public const uint Description = 6;  // VT_BSTR
     public const uint DecoderIsAssigned = 7; // VT_BOOL
     public const uint EncoderIsAssigned = 8; // VT_BOOL
-    public const uint DigestSize    = 9;  // VT_UI4
+    public const uint DigestSize = 9;  // VT_UI4
 }

@@ -41,6 +41,10 @@ At default settings:
 
 ## Regenerate
 
-```
-dotnet run --project benchmarks\Zeven.Benchmarks -c Release -- --ratios
+Use the native DLL configured in [Building](README.md#building). The codec
+benchmarks, ratio table, and `--leak-test` expect Snappy's dataset under
+`Q:\snappy\testdata`.
+
+```powershell
+just bench --ratios
 ```

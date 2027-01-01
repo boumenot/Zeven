@@ -88,10 +88,10 @@ public class PropVariantTests
     {
         var expected = new DateTime(2024, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         var fileTime = expected.ToFileTimeUtc();
-        
+
         var pv = new PropVariant { VarType = PropVariant.VT_FILETIME, LongValue = fileTime };
         var result = pv.GetFileTime();
-        
+
         Assert.NotNull(result);
         Assert.Equal(DateTimeKind.Utc, result.Value.Kind);
         Assert.Equal(expected, result.Value);
@@ -134,12 +134,12 @@ public class PropVariantTests
     {
         const string testString = "hello";
         nint bstr = Marshal.StringToBSTR(testString);
-        
+
         try
         {
             var pv = new PropVariant { VarType = PropVariant.VT_BSTR, PointerValue = bstr };
             var result = pv.GetBstr();
-            
+
             Assert.NotNull(result);
             Assert.Equal(testString, result);
         }

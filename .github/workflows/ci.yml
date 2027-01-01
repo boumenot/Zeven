@@ -9,6 +9,10 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      ZEVEN_7Z_DLL_PATH: ${{ github.workspace }}\.7z\7z.dll
 
     steps:
       - uses: actions/checkout@v6
@@ -17,6 +21,11 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+
+      - name: Setup just
+        uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: '1.60.0'
 
       - name: Cache 7z.dll
         id: cache-7z
@@ -51,13 +60,11 @@ jobs:
             throw "ghr verification failed for 7za-win-x64.zip (exit code $LASTEXITCODE)"
           }
 
-      - name: Restore
-        run: dotnet restore Zeven.slnx
+      - name: Setup
+        run: just setup
 
-      - name: Build
-        run: dotnet build Zeven.slnx --configuration Release --no-restore
+      - name: Check
+        run: just check
 
       - name: Test
-        run: dotnet test Zeven.slnx --configuration Release --no-build
-        env:
-          ZEVEN_7Z_DLL_PATH: ${{ github.workspace }}\.7z\7z.dll
+        run: just test --configuration Release --no-build

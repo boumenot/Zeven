@@ -769,11 +769,11 @@ internal partial class MergeUpdateCallback : UpdateCallbackBase
                 return this.CreateInStream(new MemoryStream(bytes, writable: false),
                         out inStream);
             case string filePath:
-            {
-                var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-                this.currentFileStream = fs;
-                return this.CreateInStream(fs, out inStream);
-            }
+                {
+                    var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+                    this.currentFileStream = fs;
+                    return this.CreateInStream(fs, out inStream);
+                }
             case Stream stream:
                 return this.CreateInStream(stream, out inStream);
             default:

@@ -120,9 +120,10 @@ public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new(
 
         while (count > 0)
         {
+            var chunk = this.chunkBuffer ?? throw new ObjectDisposedException(this.GetType().Name);
             int space = this.chunkSize - this.chunkBufferUsed;
             int toCopy = Math.Min(space, count);
-            Buffer.BlockCopy(buffer, offset, this.chunkBuffer, this.chunkBufferUsed, toCopy);
+            Buffer.BlockCopy(buffer, offset, chunk, this.chunkBufferUsed, toCopy);
             this.chunkBufferUsed += toCopy;
             offset += toCopy;
             count -= toCopy;

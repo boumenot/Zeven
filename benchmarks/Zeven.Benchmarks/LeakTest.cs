@@ -9,7 +9,7 @@ public static class LeakTest
 
     public static void Run(bool large = false)
     {
-        ZevenLibrary.Load(@"q:\Zeven\bin\7z.dll");
+        ZevenLibrary.Load(BenchmarkPaths.DllPath);
 
         byte[] testData;
         int iterations;
