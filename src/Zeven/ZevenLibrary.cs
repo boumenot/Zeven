@@ -17,37 +17,35 @@ public sealed class ZevenLibrary : IDisposable
     private static readonly Lock syncLock = new();
 
     private readonly string loadedPath;
-    private readonly nint lib;
     private readonly CreateObjectFunc createObject;
     private readonly CreateEncoderFunc createEncoder;
     private readonly CreateDecoderFunc createDecoder;
     private readonly GetNumberOfMethodsFunc getNumberOfMethods;
     private readonly GetMethodPropertyFunc getMethodProperty;
     private readonly StrategyBasedComWrappers comWrappers = new();
-    private bool disposed;
 
     public IReadOnlyList<ArchiveFormat> Formats { get; }
 
     private ZevenLibrary(string dllPath)
     {
         this.loadedPath = dllPath;
-        this.lib = NativeLibrary.Load(dllPath);
+        nint lib = NativeLibrary.Load(dllPath);
 
         this.createObject = Marshal.GetDelegateForFunctionPointer<CreateObjectFunc>(
-            NativeLibrary.GetExport(this.lib, "CreateObject"));
+            NativeLibrary.GetExport(lib, "CreateObject"));
         var getNumberOfFormats = Marshal.GetDelegateForFunctionPointer<GetNumberOfFormatsFunc>(
-            NativeLibrary.GetExport(this.lib, "GetNumberOfFormats"));
+            NativeLibrary.GetExport(lib, "GetNumberOfFormats"));
         var getHandlerProperty2 = Marshal.GetDelegateForFunctionPointer<GetHandlerProperty2Func>(
-            NativeLibrary.GetExport(this.lib, "GetHandlerProperty2"));
+            NativeLibrary.GetExport(lib, "GetHandlerProperty2"));
 
         this.createEncoder = Marshal.GetDelegateForFunctionPointer<CreateEncoderFunc>(
-            NativeLibrary.GetExport(this.lib, "CreateEncoder"));
+            NativeLibrary.GetExport(lib, "CreateEncoder"));
         this.createDecoder = Marshal.GetDelegateForFunctionPointer<CreateDecoderFunc>(
-            NativeLibrary.GetExport(this.lib, "CreateDecoder"));
+            NativeLibrary.GetExport(lib, "CreateDecoder"));
         this.getNumberOfMethods = Marshal.GetDelegateForFunctionPointer<GetNumberOfMethodsFunc>(
-            NativeLibrary.GetExport(this.lib, "GetNumberOfMethods"));
+            NativeLibrary.GetExport(lib, "GetNumberOfMethods"));
         this.getMethodProperty = Marshal.GetDelegateForFunctionPointer<GetMethodPropertyFunc>(
-            NativeLibrary.GetExport(this.lib, "GetMethodProperty"));
+            NativeLibrary.GetExport(lib, "GetMethodProperty"));
 
         this.Formats = LoadFormats(getNumberOfFormats, getHandlerProperty2);
     }
@@ -139,18 +137,24 @@ public sealed class ZevenLibrary : IDisposable
     /// <returns>Codec index, or -1 if not found.</returns>
     public int FindCodecIndex(ulong codecId)
     {
+        return this.TryFindCodecIndex(codecId, out uint index) ? (int)index : -1;
+    }
+
+    internal bool TryFindCodecIndex(ulong codecId, out uint index)
+    {
         this.getNumberOfMethods(out uint count);
         for (uint i = 0; i < count; i++)
         {
             PropVariant pv = default;
             this.getMethodProperty(i, MethodPropId.Id, ref pv);
-            ulong id = pv.GetUInt64();
-            if (id == codecId)
+            if (pv.GetUInt64() == codecId)
             {
-                return (int)i;
+                index = i;
+                return true;
             }
         }
-        return -1;
+        index = 0;
+        return false;
     }
 
     /// <summary>Returns an owned ICompressCoder pointer; the caller must Marshal.Release it.</summary>
@@ -178,13 +182,9 @@ public sealed class ZevenLibrary : IDisposable
             IProgress<ArchiveProgress>? progress = null,
             CancellationToken cancellationToken = default)
     {
-        var items = files.Select(kv => new MergeItem
-        {
-            Path = kv.Key,
-            DataSource = kv.Value,
-            Size = kv.Value.Length,
-            IsNew = true,
-        }).ToList();
+        var items = files
+            .Select(kv => (MergeItem)new MergeItem.Add(new ItemContent(kv.Key, new ItemSource.Bytes(kv.Value))))
+            .ToList();
 
         Guid iid = Iid.IOutArchive;
         int hr = this.createObject(in classId, in iid, out nint ptr);
@@ -192,7 +192,7 @@ public sealed class ZevenLibrary : IDisposable
 
         try
         {
-            this.ExecuteUpdateItems(ptr, outputStream, items, null, options, password,
+            this.ExecuteUpdateItems(ptr, outputStream, items, options, password,
                     progress, cancellationToken);
         }
         finally
@@ -208,12 +208,9 @@ public sealed class ZevenLibrary : IDisposable
             IProgress<ArchiveProgress>? progress = null,
             CancellationToken cancellationToken = default)
     {
-        var items = files.Select(kv => new MergeItem
-        {
-            Path = kv.Key,
-            DataSource = kv.Value,
-            IsNew = true,
-        }).ToList();
+        var items = files
+            .Select(kv => (MergeItem)new MergeItem.Add(new ItemContent(kv.Key, new ItemSource.File(kv.Value))))
+            .ToList();
 
         Guid iid = Iid.IOutArchive;
         int hr = this.createObject(in classId, in iid, out nint ptr);
@@ -221,7 +218,7 @@ public sealed class ZevenLibrary : IDisposable
 
         try
         {
-            this.ExecuteUpdateItems(ptr, outputStream, items, null, options, password,
+            this.ExecuteUpdateItems(ptr, outputStream, items, options, password,
                     progress, cancellationToken);
         }
         finally
@@ -285,66 +282,27 @@ public sealed class ZevenLibrary : IDisposable
         var builder = new ArchiveUpdateBuilder();
         configure(builder);
 
-        var entries = sourceHandle.Entries;
         var outputItems = new List<MergeItem>();
-
-        var deletePaths = new HashSet<string>(StringComparer.Ordinal);
-        var replacements = new Dictionary<string, (object? Source, long? Size)>(
-                StringComparer.Ordinal);
-
-        foreach (var op in builder.operations)
+        foreach (var entry in sourceHandle.Entries)
         {
-            switch (op.Action)
-            {
-                case ArchiveUpdateBuilder.UpdateAction.Delete:
-                    deletePaths.Add(op.Path);
-                    break;
-                case ArchiveUpdateBuilder.UpdateAction.Replace:
-                    replacements[op.Path] = (op.Source, op.Size);
-                    break;
-            }
-        }
-
-        for (int i = 0; i < entries.Count; i++)
-        {
-            var entry = entries[i];
-            if (deletePaths.Contains(entry.Path))
+            if (builder.Deletions.Contains(entry.Path))
             {
                 continue;
             }
 
-            if (replacements.TryGetValue(entry.Path, out var repl))
+            if (builder.Replacements.TryGetValue(entry.Path, out var replacement))
             {
-                outputItems.Add(new MergeItem
-                {
-                    SourceIndex = entry.Index,
-                    Path = entry.Path,
-                    DataSource = repl.Source,
-                    Size = repl.Size,
-                    IsNew = false,
-                });
+                outputItems.Add(new MergeItem.Replace(entry.Index, replacement));
             }
             else
             {
-                outputItems.Add(new MergeItem
-                {
-                    SourceIndex = entry.Index,
-                });
+                outputItems.Add(new MergeItem.Copy(sourceHandle.Archive, entry.Index));
             }
         }
 
-        foreach (var op in builder.operations)
+        foreach (var addition in builder.Additions)
         {
-            if (op.Action == ArchiveUpdateBuilder.UpdateAction.Add)
-            {
-                outputItems.Add(new MergeItem
-                {
-                    Path = op.Path,
-                    DataSource = op.Source,
-                    Size = op.Size,
-                    IsNew = true,
-                });
-            }
+            outputItems.Add(new MergeItem.Add(addition));
         }
 
         // 7-Zip's UpdateItems copies unchanged items from the archive this same handler has open.
@@ -357,8 +315,8 @@ public sealed class ZevenLibrary : IDisposable
 
         try
         {
-            this.ExecuteUpdateItems(outArchivePtr, outputStream, outputItems, sourceHandle.Archive,
-                    options, password, progress, cancellationToken);
+            this.ExecuteUpdateItems(outArchivePtr, outputStream, outputItems, options, password,
+                    progress, cancellationToken);
         }
         finally
         {
@@ -390,7 +348,7 @@ public sealed class ZevenLibrary : IDisposable
     }
 
     private void ExecuteUpdateItems(nint outArchivePtr, Stream outputStream,
-            List<MergeItem> items, IInArchive? sourceArchive,
+            List<MergeItem> items,
             IArchiveCreateOptions? options, string? password,
             IProgress<ArchiveProgress>? progress, CancellationToken cancellationToken)
     {
@@ -404,7 +362,7 @@ public sealed class ZevenLibrary : IDisposable
                 outArchivePtr, CreateObjectFlags.UniqueInstance);
 
         var outWrapper = new OutStreamWrapper(outputStream);
-        var updateCallback = new MergeUpdateCallback(sourceArchive, this.comWrappers,
+        var updateCallback = new MergeUpdateCallback(this.comWrappers,
                 items, password, progress, cancellationToken);
 
         nint outCcw = this.comWrappers.GetOrCreateComInterfaceForObject(
@@ -488,14 +446,13 @@ public sealed class ZevenLibrary : IDisposable
         return formats;
     }
 
+    /// <summary>
+    /// Does nothing. The DLL stays loaded until process exit because COM objects created
+    /// from it may still use its code, and <see cref="Load"/> returns this same instance
+    /// to every caller.
+    /// </summary>
     public void Dispose()
     {
-        if (!this.disposed)
-        {
-            // Don't call NativeLibrary.Free — COM objects may still reference
-            // the DLL's vtables. The OS unloads it at process exit.
-            this.disposed = true;
-        }
     }
 }
 
@@ -508,9 +465,6 @@ public sealed class ArchiveHandle : IDisposable
     internal StrategyBasedComWrappers ComWrappers { get; }
     internal nint NativeArchivePtr { get; set; }
 
-    // prevent GC of managed COM wrappers while native code holds references
-    private InStreamWrapper? streamWrapper;
-    private ArchiveOpenCallback? openCallback;
     private string? password;
     private IReadOnlyList<ArchiveEntry>? entries;
 
@@ -525,14 +479,14 @@ public sealed class ArchiveHandle : IDisposable
     internal void Open(Stream stream, string? password = null, ulong maxCheckStartPosition = 1 << 23)
     {
         this.password = password;
-        this.streamWrapper = new InStreamWrapper(stream);
-        this.openCallback = new ArchiveOpenCallback(password);
+        var streamWrapper = new InStreamWrapper(stream);
+        var openCallback = new ArchiveOpenCallback(password);
 
-        nint streamCcw = this.ComWrappers.GetOrCreateComInterfaceForObject(this.streamWrapper, CreateComInterfaceFlags.None);
+        nint streamCcw = this.ComWrappers.GetOrCreateComInterfaceForObject(streamWrapper, CreateComInterfaceFlags.None);
         Guid iidInStream = Iid.IInStream;
         Marshal.QueryInterface(streamCcw, in iidInStream, out nint streamPtr);
 
-        nint callbackCcw = this.ComWrappers.GetOrCreateComInterfaceForObject(this.openCallback, CreateComInterfaceFlags.None);
+        nint callbackCcw = this.ComWrappers.GetOrCreateComInterfaceForObject(openCallback, CreateComInterfaceFlags.None);
         Guid iidCallback = Iid.IArchiveOpenCallback;
         Marshal.QueryInterface(callbackCcw, in iidCallback, out nint callbackPtr);
 
@@ -549,6 +503,8 @@ public sealed class ArchiveHandle : IDisposable
         }
         finally
         {
+            // A handler that keeps the stream after Open holds an AddRef on its CCW, which
+            // roots streamWrapper until Close. Handlers use the open callback only during Open.
             if (streamPtr != nint.Zero) { Marshal.Release(streamPtr); }
             if (callbackPtr != nint.Zero) { Marshal.Release(callbackPtr); }
             Marshal.Release(streamCcw);
@@ -586,8 +542,6 @@ public sealed class ArchiveHandle : IDisposable
             finally
             {
                 Marshal.Release(this.NativeArchivePtr);
-                this.streamWrapper = null;
-                this.openCallback = null;
             }
         }
     }

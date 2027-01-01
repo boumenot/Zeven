@@ -123,6 +123,37 @@ public class ArchiveUpdateTests
     }
 
     [Fact]
+    public void UpdateArchive_DeleteWinsOverReplace_AndLastReplaceWins()
+    {
+        using var lib = ZevenLibrary.Load(DllPath);
+
+        var files = new Dictionary<string, byte[]>
+        {
+            ["a.txt"] = "AAA"u8.ToArray(),
+            ["b.txt"] = "BBB"u8.ToArray(),
+        };
+        using var initial = new MemoryStream();
+        lib.CreateArchive("7z", initial, files);
+
+        initial.Position = 0;
+        using var handle = lib.OpenArchive("7z", initial);
+
+        using var updated = new MemoryStream();
+        lib.UpdateArchive("7z", handle, updated, u => u
+            .Replace("a.txt", "first"u8.ToArray())
+            .Replace("a.txt", "second"u8.ToArray())
+            .Replace("b.txt", "replaced"u8.ToArray())
+            .Delete("b.txt"));
+
+        updated.Position = 0;
+        using var verify = lib.CreateInArchive("7z");
+        verify.Open(updated);
+        var extracted = verify.ExtractAll();
+        Assert.Single(extracted);
+        Assert.Equal("second", System.Text.Encoding.UTF8.GetString(extracted["a.txt"]));
+    }
+
+    [Fact]
     public void UpdateArchive_NonFluent_RoundTrips()
     {
         using var lib = ZevenLibrary.Load(DllPath);

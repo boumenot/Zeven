@@ -95,22 +95,18 @@ internal static class Codec
         }
     }
 
-    /// <summary>
-    /// Returns an empty array when the codec does not implement ICompressWriteCoderProperties.
-    /// </summary>
-    internal static byte[] CapturePropertyHeader(ICodecOptions options)
+    private static uint FindCodecIndex(ZevenLibrary lib, ulong codecId)
     {
-        ulong codecId = options.CodecId;
-        var lib = ZevenLibrary.Instance;
-        int codecIndex = lib.FindCodecIndex(codecId);
-        if (codecIndex < 0)
+        if (!lib.TryFindCodecIndex(codecId, out uint index))
         {
             throw new InvalidOperationException($"Codec {ZevenFormat.CodecName(codecId)} not found in 7z.dll");
         }
+        return index;
+    }
 
-        nint encoderPtr = lib.CreateEncoderObject((uint)codecIndex);
-        var cw = lib.ComWrappers;
-
+    private static nint CreateConfiguredEncoder(ZevenLibrary lib, ICodecOptions options)
+    {
+        nint encoderPtr = lib.CreateEncoderObject(FindCodecIndex(lib, options.CodecId));
         try
         {
             Guid iidSetProps = Iid.ICompressSetCoderProperties;
@@ -119,7 +115,7 @@ internal static class Codec
             {
                 try
                 {
-                    var setProps = (ICompressSetCoderProperties)cw.GetOrCreateObjectForComInstance(
+                    var setProps = (ICompressSetCoderProperties)lib.ComWrappers.GetOrCreateObjectForComInstance(
                         setPropsPtr, CreateObjectFlags.UniqueInstance);
                     ApplyProperties(options, setProps);
                 }
@@ -128,7 +124,26 @@ internal static class Codec
                     Marshal.Release(setPropsPtr);
                 }
             }
+        }
+        catch
+        {
+            Marshal.Release(encoderPtr);
+            throw;
+        }
+        return encoderPtr;
+    }
 
+    /// <summary>
+    /// Returns an empty array when the codec does not implement ICompressWriteCoderProperties.
+    /// </summary>
+    internal static byte[] CapturePropertyHeader(ICodecOptions options)
+    {
+        var lib = ZevenLibrary.Instance;
+        nint encoderPtr = CreateConfiguredEncoder(lib, options);
+        var cw = lib.ComWrappers;
+
+        try
+        {
             Guid iidWriteProps = Iid.ICompressWriteCoderProperties;
             Marshal.QueryInterface(encoderPtr, in iidWriteProps, out nint writePropsPtr);
             if (writePropsPtr != nint.Zero)
@@ -176,38 +191,14 @@ internal static class Codec
     /// Writes raw codec output with no Zeven framing. Each call uses a new encoder, so
     /// every block decodes independently.
     /// </summary>
-    internal static void CompressBlock(ICodecOptions options, byte[] propertyHeader,
-            Stream input, Stream output)
+    internal static void CompressBlock(ICodecOptions options, Stream input, Stream output)
     {
-        ulong codecId = options.CodecId;
         var lib = ZevenLibrary.Instance;
-        int codecIndex = lib.FindCodecIndex(codecId);
-        if (codecIndex < 0)
-        {
-            throw new InvalidOperationException($"Codec {ZevenFormat.CodecName(codecId)} not found in 7z.dll");
-        }
-
-        nint encoderPtr = lib.CreateEncoderObject((uint)codecIndex);
+        nint encoderPtr = CreateConfiguredEncoder(lib, options);
         var cw = lib.ComWrappers;
 
         try
         {
-            Guid iidSetProps = Iid.ICompressSetCoderProperties;
-            Marshal.QueryInterface(encoderPtr, in iidSetProps, out nint setPropsPtr);
-            if (setPropsPtr != nint.Zero)
-            {
-                try
-                {
-                    var setProps = (ICompressSetCoderProperties)cw.GetOrCreateObjectForComInstance(
-                        setPropsPtr, CreateObjectFlags.UniqueInstance);
-                    ApplyProperties(options, setProps);
-                }
-                finally
-                {
-                    Marshal.Release(setPropsPtr);
-                }
-            }
-
             var coder = (ICompressCoder)cw.GetOrCreateObjectForComInstance(
                 encoderPtr, CreateObjectFlags.UniqueInstance);
             CodeStreams(coder, cw, input, output);
@@ -225,13 +216,7 @@ internal static class Codec
             Stream input, Stream output, long outSize)
     {
         var lib = ZevenLibrary.Instance;
-        int codecIndex = lib.FindCodecIndex(codecId);
-        if (codecIndex < 0)
-        {
-            throw new InvalidOperationException($"Codec {ZevenFormat.CodecName(codecId)} not found in 7z.dll");
-        }
-
-        nint decoderPtr = lib.CreateDecoderObject((uint)codecIndex);
+        nint decoderPtr = lib.CreateDecoderObject(FindCodecIndex(lib, codecId));
         var cw = lib.ComWrappers;
 
         try

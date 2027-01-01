@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Zeven;
@@ -704,119 +705,154 @@ internal readonly record struct ArchiveItemProperties(
     }
 }
 
-internal record MergeItem
+internal abstract record ItemSource
 {
-    public uint? SourceIndex { get; init; }
-    public string? Path { get; init; }
-    public object? DataSource { get; init; }
-    public long? Size { get; init; }
-    public bool IsNew { get; init; }
+    private ItemSource()
+    {
+    }
+
+    internal sealed record Bytes(byte[] Data) : ItemSource;
+
+    internal sealed record File(string Path) : ItemSource;
+
+    internal sealed record Stream(System.IO.Stream Data, long Size) : ItemSource;
+}
+
+internal sealed record ItemContent(string Path, ItemSource Source);
+
+internal abstract record MergeItem
+{
+    private MergeItem()
+    {
+    }
+
+    internal sealed record Copy(IInArchive SourceArchive, uint SourceIndex) : MergeItem;
+
+    internal sealed record Replace(uint SourceIndex, ItemContent Content) : MergeItem;
+
+    internal sealed record Add(ItemContent Content) : MergeItem;
 }
 
 [GeneratedComClass]
 internal partial class MergeUpdateCallback : UpdateCallbackBase
 {
-    private readonly IInArchive? sourceArchive;
+    // IArchiveUpdateCallback::GetUpdateItemInfo reports (UInt32)-1 for an item not in the archive.
+    private const uint NotInArchive = uint.MaxValue;
+
     private readonly List<MergeItem> outputItems;
     private FileStream? currentFileStream;
 
-    public MergeUpdateCallback(IInArchive? sourceArchive, StrategyBasedComWrappers cw,
+    public MergeUpdateCallback(StrategyBasedComWrappers cw,
             List<MergeItem> outputItems,
             string? password = null,
             IProgress<ArchiveProgress>? progress = null,
             CancellationToken cancellationToken = default)
         : base(cw, password, progress, cancellationToken)
     {
-        this.sourceArchive = sourceArchive;
         this.outputItems = outputItems;
     }
 
     public override int GetUpdateItemInfo(uint index, out int newData, out int newProps,
             out uint indexInArchive)
     {
-        var item = this.outputItems[(int)index];
-
-        if (item.DataSource != null || item.IsNew)
+        (newData, newProps, indexInArchive) = this.outputItems[(int)index] switch
         {
-            newData = 1;
-            newProps = 1;
-            indexInArchive = item.SourceIndex ?? unchecked((uint)-1);
-        }
-        else
-        {
-            newData = 0;
-            newProps = 0;
-            indexInArchive = item.SourceIndex!.Value;
-        }
+            MergeItem.Copy copy => (0, 0, copy.SourceIndex),
+            MergeItem.Replace replace => (1, 1, replace.SourceIndex),
+            MergeItem.Add => (1, 1, NotInArchive),
+            _ => throw new UnreachableException(),
+        };
         return 0;
     }
 
     public override int GetProperty(uint index, uint propID, ref PropVariant value)
     {
         value = default;
-        var item = this.outputItems[(int)index];
-
-        if (item.DataSource != null || item.IsNew)
+        switch (this.outputItems[(int)index])
         {
-            long ctime, atime, mtime;
-            uint attrs;
-            ulong size;
-
-            if (item.DataSource is string filePath)
-            {
-                var fileInfo = new FileInfo(filePath);
-                size = (ulong)fileInfo.Length;
-                attrs = (uint)fileInfo.Attributes;
-                ctime = fileInfo.CreationTimeUtc.ToFileTimeUtc();
-                atime = fileInfo.LastAccessTimeUtc.ToFileTimeUtc();
-                mtime = fileInfo.LastWriteTimeUtc.ToFileTimeUtc();
-            }
-            else
-            {
-                size = (ulong)(item.Size ?? 0);
-                attrs = (uint)FileAttributes.Archive;
-                long now = DateTime.UtcNow.ToFileTimeUtc();
-                ctime = now;
-                atime = now;
-                mtime = now;
-            }
-
-            var info = new ArchiveItemProperties(item.Path!, size, attrs,
-                    ctime, atime, mtime);
-            ArchiveItemProperties.FillProperty(propID, ref value, info);
-        }
-        else
-        {
-            this.sourceArchive!.GetProperty(item.SourceIndex!.Value, propID, ref value);
+            case MergeItem.Copy copy:
+                copy.SourceArchive.GetProperty(copy.SourceIndex, propID, ref value);
+                break;
+            case MergeItem.Replace replace:
+                FillContentProperty(replace.Content, propID, ref value);
+                break;
+            case MergeItem.Add add:
+                FillContentProperty(add.Content, propID, ref value);
+                break;
+            default:
+                throw new UnreachableException();
         }
         return 0;
     }
 
-    public override int GetStream(uint index, out nint inStream)
+    private static void FillContentProperty(ItemContent content, uint propID, ref PropVariant value)
     {
-        var item = this.outputItems[(int)index];
-        inStream = nint.Zero;
+        long ctime, atime, mtime;
+        uint attrs;
+        ulong size;
 
-        if (item.DataSource == null)
+        if (content.Source is ItemSource.File file)
         {
-            return 0;
+            var fileInfo = new FileInfo(file.Path);
+            size = (ulong)fileInfo.Length;
+            attrs = (uint)fileInfo.Attributes;
+            ctime = fileInfo.CreationTimeUtc.ToFileTimeUtc();
+            atime = fileInfo.LastAccessTimeUtc.ToFileTimeUtc();
+            mtime = fileInfo.LastWriteTimeUtc.ToFileTimeUtc();
+        }
+        else
+        {
+            size = content.Source switch
+            {
+                ItemSource.Bytes bytes => (ulong)bytes.Data.Length,
+                ItemSource.Stream stream => (ulong)stream.Size,
+                _ => throw new UnreachableException(),
+            };
+            attrs = (uint)FileAttributes.Archive;
+            long now = DateTime.UtcNow.ToFileTimeUtc();
+            ctime = now;
+            atime = now;
+            mtime = now;
         }
 
-        switch (item.DataSource)
+        var info = new ArchiveItemProperties(content.Path, size, attrs,
+                ctime, atime, mtime);
+        ArchiveItemProperties.FillProperty(propID, ref value, info);
+    }
+
+    public override int GetStream(uint index, out nint inStream)
+    {
+        inStream = nint.Zero;
+        ItemContent content;
+        switch (this.outputItems[(int)index])
         {
-            case byte[] bytes:
-                return this.CreateInStream(new MemoryStream(bytes, writable: false),
+            case MergeItem.Copy:
+                return 0;
+            case MergeItem.Replace replace:
+                content = replace.Content;
+                break;
+            case MergeItem.Add add:
+                content = add.Content;
+                break;
+            default:
+                throw new UnreachableException();
+        }
+
+        switch (content.Source)
+        {
+            case ItemSource.Bytes bytes:
+                return this.CreateInStream(new MemoryStream(bytes.Data, writable: false),
                         out inStream);
-            case string filePath:
+            case ItemSource.File file:
                 {
-                    var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+                    var fs = new FileStream(file.Path, FileMode.Open, FileAccess.Read);
                     this.currentFileStream = fs;
                     return this.CreateInStream(fs, out inStream);
                 }
-            case Stream stream:
-                return this.CreateInStream(stream, out inStream);
+            case ItemSource.Stream stream:
+                return this.CreateInStream(stream.Data, out inStream);
             default:
-                return 0;
+                throw new UnreachableException();
         }
     }
 

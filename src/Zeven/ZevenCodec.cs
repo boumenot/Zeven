@@ -39,7 +39,7 @@ public static class ZevenCodec
 
             using var inputChunk = new MemoryStream(buffer, 0, totalRead, writable: false);
             using var compressed = new MemoryStream();
-            Codec.CompressBlock(options, propertyHeader, inputChunk, compressed);
+            Codec.CompressBlock(options, inputChunk, compressed);
             ZevenFormat.WriteChunk(output, totalRead,
                     compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
 

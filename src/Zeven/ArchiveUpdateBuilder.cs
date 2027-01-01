@@ -1,50 +1,62 @@
+using Zeven.Interop;
+
 namespace Zeven;
 
 public class ArchiveUpdateBuilder
 {
-    internal List<(string Path, UpdateAction Action, object? Source, long? Size)> operations = new();
+    internal HashSet<string> Deletions { get; } = new(StringComparer.Ordinal);
+
+    internal Dictionary<string, ItemContent> Replacements { get; } = new(StringComparer.Ordinal);
+
+    internal List<ItemContent> Additions { get; } = new();
 
     public ArchiveUpdateBuilder Add(string path, byte[] data)
     {
-        this.operations.Add((path, UpdateAction.Add, data, data.Length));
+        ArgumentNullException.ThrowIfNull(data);
+        this.Additions.Add(new ItemContent(path, new ItemSource.Bytes(data)));
         return this;
     }
 
     public ArchiveUpdateBuilder Add(string path, string filePath)
     {
-        this.operations.Add((path, UpdateAction.Add, filePath, new FileInfo(filePath).Length));
+        this.Additions.Add(new ItemContent(path, ExistingFileSource(filePath)));
         return this;
     }
 
     public ArchiveUpdateBuilder Add(string path, Stream data, long size)
     {
-        this.operations.Add((path, UpdateAction.Add, data, size));
+        this.Additions.Add(new ItemContent(path, new ItemSource.Stream(data, size)));
         return this;
     }
 
     public ArchiveUpdateBuilder Replace(string path, byte[] data)
     {
-        this.operations.Add((path, UpdateAction.Replace, data, data.Length));
+        ArgumentNullException.ThrowIfNull(data);
+        this.Replacements[path] = new ItemContent(path, new ItemSource.Bytes(data));
         return this;
     }
 
     public ArchiveUpdateBuilder Replace(string path, string filePath)
     {
-        this.operations.Add((path, UpdateAction.Replace, filePath, new FileInfo(filePath).Length));
+        this.Replacements[path] = new ItemContent(path, ExistingFileSource(filePath));
         return this;
     }
 
     public ArchiveUpdateBuilder Replace(string path, Stream data, long size)
     {
-        this.operations.Add((path, UpdateAction.Replace, data, size));
+        this.Replacements[path] = new ItemContent(path, new ItemSource.Stream(data, size));
         return this;
     }
 
     public ArchiveUpdateBuilder Delete(string path)
     {
-        this.operations.Add((path, UpdateAction.Delete, null, null));
+        this.Deletions.Add(path);
         return this;
     }
 
-    internal enum UpdateAction { Add, Replace, Delete }
+    private static ItemSource.File ExistingFileSource(string filePath)
+    {
+        _ = new FileInfo(filePath).Length;
+        return new ItemSource.File(filePath);
+    }
 }
