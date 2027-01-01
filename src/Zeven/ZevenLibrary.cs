@@ -2,8 +2,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Zeven.Interop;
 
-#pragma warning disable CS9191 // Marshal.QueryInterface takes ref Guid, not in Guid
-
 namespace Zeven;
 
 public record ArchiveFormat(string Name, string Extension, Guid ClassId, bool CanUpdate);
@@ -351,7 +349,7 @@ public sealed class ZevenLibrary : IDisposable
 
         // 7-Zip's UpdateItems copies unchanged items from the archive this same handler has open.
         Guid iidOut = Iid.IOutArchive;
-        Marshal.QueryInterface(sourceHandle.NativeArchivePtr, ref iidOut, out nint outArchivePtr);
+        Marshal.QueryInterface(sourceHandle.NativeArchivePtr, in iidOut, out nint outArchivePtr);
         if (outArchivePtr == nint.Zero)
         {
             throw new InvalidOperationException("The archive format does not support updating.");
@@ -412,12 +410,12 @@ public sealed class ZevenLibrary : IDisposable
         nint outCcw = this.comWrappers.GetOrCreateComInterfaceForObject(
                 outWrapper, CreateComInterfaceFlags.None);
         Guid iidOutStream = Iid.IOutStream;
-        Marshal.QueryInterface(outCcw, ref iidOutStream, out nint outPtr);
+        Marshal.QueryInterface(outCcw, in iidOutStream, out nint outPtr);
 
         nint cbCcw = this.comWrappers.GetOrCreateComInterfaceForObject(
                 updateCallback, CreateComInterfaceFlags.None);
         Guid iidUpdateCb = Iid.IArchiveUpdateCallback;
-        Marshal.QueryInterface(cbCcw, ref iidUpdateCb, out nint cbPtr);
+        Marshal.QueryInterface(cbCcw, in iidUpdateCb, out nint cbPtr);
 
         int hr;
         try
@@ -530,11 +528,11 @@ public sealed class ArchiveHandle : IDisposable
 
         nint streamCcw = this.ComWrappers.GetOrCreateComInterfaceForObject(this.streamWrapper, CreateComInterfaceFlags.None);
         Guid iidInStream = Iid.IInStream;
-        Marshal.QueryInterface(streamCcw, ref iidInStream, out nint streamPtr);
+        Marshal.QueryInterface(streamCcw, in iidInStream, out nint streamPtr);
 
         nint callbackCcw = this.ComWrappers.GetOrCreateComInterfaceForObject(this.openCallback, CreateComInterfaceFlags.None);
         Guid iidCallback = Iid.IArchiveOpenCallback;
-        Marshal.QueryInterface(callbackCcw, ref iidCallback, out nint callbackPtr);
+        Marshal.QueryInterface(callbackCcw, in iidCallback, out nint callbackPtr);
 
         int hr;
         try
@@ -673,7 +671,7 @@ public sealed class ArchiveHandle : IDisposable
         var cw = this.ComWrappers;
         nint callbackCcw = cw.GetOrCreateComInterfaceForObject(callback, CreateComInterfaceFlags.None);
         Guid iidExtractCb = Iid.IArchiveExtractCallback;
-        Marshal.QueryInterface(callbackCcw, ref iidExtractCb, out nint callbackPtr);
+        Marshal.QueryInterface(callbackCcw, in iidExtractCb, out nint callbackPtr);
 
         int hr;
         try
@@ -734,7 +732,7 @@ public sealed class ArchiveHandle : IDisposable
         var cw = this.ComWrappers;
         nint callbackCcw = cw.GetOrCreateComInterfaceForObject(callback, CreateComInterfaceFlags.None);
         Guid iidExtractCb = Iid.IArchiveExtractCallback;
-        Marshal.QueryInterface(callbackCcw, ref iidExtractCb, out nint callbackPtr);
+        Marshal.QueryInterface(callbackCcw, in iidExtractCb, out nint callbackPtr);
 
         int hr;
         try
@@ -784,7 +782,7 @@ public sealed class ArchiveHandle : IDisposable
         var cw = this.ComWrappers;
         nint callbackCcw = cw.GetOrCreateComInterfaceForObject(callback, CreateComInterfaceFlags.None);
         Guid iidExtractCb = Iid.IArchiveExtractCallback;
-        Marshal.QueryInterface(callbackCcw, ref iidExtractCb, out nint callbackPtr);
+        Marshal.QueryInterface(callbackCcw, in iidExtractCb, out nint callbackPtr);
 
         int hr;
         try
