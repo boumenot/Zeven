@@ -57,7 +57,7 @@ public class PasswordTests
     }
 
     [Fact]
-    public void CreateEncrypted_WrongPassword_ProducesNoData()
+    public void ExtractAll_WrongPassword_ThrowsWithEveryEntryFailed()
     {
         var files = new Dictionary<string, byte[]>
         {
