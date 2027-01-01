@@ -1,4 +1,5 @@
 bin/
+.7z/
 obj/
 .idea/
 *.user

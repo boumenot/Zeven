@@ -21,38 +21,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Cache 7z.dll
-        id: cache-7z
+      - name: Cache 7-Zip
         uses: actions/cache@v5
         with:
-          path: .7z
-          key: 7z-dll-win-x64-v26.01.0
+          path: .7z/7-Zip-ZS
+          key: 7z-7-Zip-ZS-win-x64-${{ hashFiles('tools/7zip-releases.json') }}
 
-      - name: Cache ghr
-        if: steps.cache-7z.outputs.cache-hit != 'true'
-        id: cache-ghr
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~\.local\pipx\venvs\ghr-bin
-            ~\.local\bin\ghr.exe
-          key: ghr-bin-0.3.0
-
-      - name: Install ghr
-        if: steps.cache-7z.outputs.cache-hit != 'true' && steps.cache-ghr.outputs.cache-hit != 'true'
-        run: pipx install ghr-bin==0.3.0
-
-      - name: Download and verify 7z.dll
-        if: steps.cache-7z.outputs.cache-hit != 'true'
-        run: |
-          ghr download boumenot/7-Zip-zstd/7z-dll-win-x64.zip@v26.01.0 --extract .7z
-          if ($LASTEXITCODE -ne 0) {
-            throw "ghr verification failed for 7z-dll-win-x64.zip (exit code $LASTEXITCODE)"
-          }
-          ghr download boumenot/7-Zip-zstd/7za-win-x64.zip@v26.01.0 --extract .7z
-          if ($LASTEXITCODE -ne 0) {
-            throw "ghr verification failed for 7za-win-x64.zip (exit code $LASTEXITCODE)"
-          }
+      - name: Download and verify 7-Zip
+        run: dotnet run --project tools/SevenZipReleases -- fetch 7-Zip-ZS .7z/7-Zip-ZS
 
       - name: Restore
         run: dotnet restore Zeven.slnx
@@ -63,7 +39,7 @@ jobs:
       - name: Test
         run: dotnet test Zeven.slnx --configuration Release --no-build
         env:
-          ZEVEN_7Z_DLL_PATH: ${{ github.workspace }}\.7z\7z.dll
+          ZEVEN_7Z_DLL_PATH: ${{ github.workspace }}\.7z\7-Zip-ZS\7z.dll
 
       - name: Extract version from tag
         id: version

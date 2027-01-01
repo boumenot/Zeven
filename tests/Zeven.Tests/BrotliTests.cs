@@ -5,6 +5,7 @@ using BrotliStream = Zeven.BrotliStream;
 
 namespace Zeven.Tests;
 
+[Trait(Requires.Name, Requires.SevenZipZs)]
 public class BrotliCodecTests
 {
     static string DllPath => TestPaths.DllPath;
@@ -72,6 +73,7 @@ public class BrotliCodecTests
     }
 }
 
+[Trait(Requires.Name, Requires.SevenZipZs)]
 public class BrotliStreamTests
 {
     static string DllPath => TestPaths.DllPath;
