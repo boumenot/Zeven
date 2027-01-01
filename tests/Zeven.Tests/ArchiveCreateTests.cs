@@ -180,6 +180,61 @@ public class ArchiveCreateTests
     }
 
     [Fact]
+    public void ValidatePath_NestedAndDotPrefixedPaths_StayUnderRoot()
+    {
+        Assert.Equal(@"C:\output\a\b\c.txt",
+                DirectoryExtractCallback.ValidatePathInternal(@"C:\output", "./a/b/c.txt"));
+        Assert.Equal(@"C:\output\a\c.txt",
+                DirectoryExtractCallback.ValidatePathInternal(@"C:\output", @"a\b\..\c.txt"));
+    }
+
+    [Fact]
+    public void ValidatePath_RootWithoutTrailingSeparator_RejectsSiblingWithSamePrefix()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => DirectoryExtractCallback.ValidatePathInternal(@"C:\output", @"..\output2\file.txt"));
+    }
+
+    [Fact]
+    public void ValidatePath_RootSegmentWithDifferentCase_IsRejected()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => DirectoryExtractCallback.ValidatePathInternal(@"C:\output\", @"..\OUTPUT\file.txt"));
+    }
+
+    [Fact]
+    public void ValidatePath_TildeEntryUnderRootPassedInDifferentCase_StaysUnderRoot()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ZevenCaseRoot" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string result = DirectoryExtractCallback.ValidatePathInternal(root.ToLowerInvariant(), "report~1.txt");
+            Assert.Equal(Path.Combine(root, "report~1.txt"), result, ignoreCase: true);
+        }
+        finally
+        {
+            Directory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public void ValidatePath_DriveRelativePath_IsRejected()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => DirectoryExtractCallback.ValidatePathInternal(@"C:\output\", "C:file.txt"));
+    }
+
+    [Fact]
+    public void ValidatePath_ExtendedLengthRoot_AcceptsNestedPathAndRejectsParentSegments()
+    {
+        Assert.Equal(@"\\?\C:\output\a\file.txt",
+                DirectoryExtractCallback.ValidatePathInternal(@"\\?\C:\output", @"a\file.txt"));
+        Assert.Throws<InvalidOperationException>(
+            () => DirectoryExtractCallback.ValidatePathInternal(@"\\?\C:\output", @"a\..\file.txt"));
+    }
+
+    [Fact]
     public void ExtractTo_TraversalPath_BlockedEndToEnd()
     {
         using var zipStream = new MemoryStream();

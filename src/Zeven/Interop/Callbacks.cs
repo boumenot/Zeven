@@ -475,8 +475,7 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
     {
         this.archive = archive;
         this.comWrappers = cw;
-        this.baseDirectory = Path.GetFullPath(baseDirectory).TrimEnd(Path.DirectorySeparatorChar)
-                + Path.DirectorySeparatorChar;
+        this.baseDirectory = NormalizeRoot(baseDirectory);
         this.password = password;
         this.progress = progress;
         this.cancellationToken = cancellationToken;
@@ -596,13 +595,67 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
 
     public static string ValidatePathInternal(string baseDirectory, string itemPath)
     {
-        string fullPath = Path.GetFullPath(Path.Combine(baseDirectory, itemPath));
-        if (!fullPath.StartsWith(baseDirectory, StringComparison.OrdinalIgnoreCase))
+        string root = NormalizeRoot(baseDirectory);
+        if (Path.IsPathRooted(itemPath) || ClimbsAboveRoot(itemPath))
         {
-            throw new InvalidOperationException(
-                $"Entry path '{itemPath}' resolves outside the target directory.");
+            throw OutsideTarget(itemPath);
+        }
+
+        // The entry never climbs above the root, so the prefix compare can ignore case, which
+        // GetFullPath may rewrite when it expands short names. GetFullPath leaves relative
+        // segments in \\?\ paths, so any that remain fail closed.
+        string fullPath = Path.GetFullPath(Path.Combine(root, itemPath));
+        if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+                || HasRelativeSegment(fullPath.AsSpan(root.Length)))
+        {
+            throw OutsideTarget(itemPath);
         }
         return fullPath;
+    }
+
+    private static string NormalizeRoot(string baseDirectory)
+    {
+        return Path.GetFullPath(baseDirectory).TrimEnd(Path.DirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+    }
+
+    // Windows trims trailing dots and spaces from names, so a segment of only dots and spaces
+    // with two or more dots counts as a parent reference.
+    private static bool ClimbsAboveRoot(ReadOnlySpan<char> itemPath)
+    {
+        int depth = 0;
+        foreach (Range range in itemPath.SplitAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+        {
+            ReadOnlySpan<char> segment = itemPath[range];
+            if (segment.ContainsAnyExcept('.', ' '))
+            {
+                depth++;
+            }
+            else if (segment.Count('.') >= 2 && --depth < 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasRelativeSegment(ReadOnlySpan<char> relativePath)
+    {
+        foreach (Range range in relativePath.SplitAny(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+        {
+            ReadOnlySpan<char> segment = relativePath[range];
+            if (segment is "." or "..")
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static InvalidOperationException OutsideTarget(string itemPath)
+    {
+        return new InvalidOperationException(
+                $"Entry path '{itemPath}' resolves outside the target directory.");
     }
 }
 
