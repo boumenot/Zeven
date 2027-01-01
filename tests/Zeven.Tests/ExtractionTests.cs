@@ -44,7 +44,7 @@ public class ExtractionTests : IClassFixture<ArchiveFixture>
     }
 
     [Fact]
-    public void Extract_TestMode_DoesNotProduceOutput()
+    public void Test_ValidArchive_DoesNotThrow()
     {
         using var lib = ZevenLibrary.Load(DllPath);
         var format = lib.Formats.First(f => f.Name == "7z");

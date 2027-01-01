@@ -65,7 +65,7 @@ public partial class ArchiveOpenCallback : IArchiveOpenCallback, ICryptoGetTextP
         if (this.password == null)
         {
             password = nint.Zero;
-            return unchecked((int)0x80004004); // E_ABORT — no password available
+            return HResult.Abort;
         }
         password = Marshal.StringToBSTR(this.password);
         return 0;
@@ -169,7 +169,7 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
     {
         if (this.cancellationToken.IsCancellationRequested)
         {
-            return unchecked((int)0x80004004); // E_ABORT
+            return HResult.Abort;
         }
 
         if (this.progress != null && completeValue != nint.Zero)
@@ -197,7 +197,7 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
         this.currentPath = pvPath.GetBstr();
         NativeMethods.PropVariantClear(ref pvPath);
 
-        if (askExtractMode != 0) // 0 = kExtract
+        if (askExtractMode != AskMode.Extract)
         {
             return 0;
         }
@@ -248,7 +248,7 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
         if (this.password == null)
         {
             password = nint.Zero;
-            return unchecked((int)0x80004004); // E_ABORT
+            return HResult.Abort;
         }
         password = Marshal.StringToBSTR(this.password);
         return 0;
@@ -299,7 +299,7 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
     {
         if (this.cancellationToken.IsCancellationRequested)
         {
-            return unchecked((int)0x80004004);
+            return HResult.Abort;
         }
 
         if (this.progress != null && completeValue != nint.Zero)
@@ -320,7 +320,7 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
     {
         outStream = nint.Zero;
 
-        if (askExtractMode != 0 || index != this.targetIndex)
+        if (askExtractMode != AskMode.Extract || index != this.targetIndex)
         {
             return 0;
         }
@@ -356,7 +356,7 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
         if (this.password == null)
         {
             password = nint.Zero;
-            return unchecked((int)0x80004004);
+            return HResult.Abort;
         }
         password = Marshal.StringToBSTR(this.password);
         return 0;
@@ -392,7 +392,7 @@ public abstract class UpdateCallbackBase : IArchiveUpdateCallback, ICryptoGetTex
     {
         if (this.cancellationToken.IsCancellationRequested)
         {
-            return unchecked((int)0x80004004); // E_ABORT
+            return HResult.Abort;
         }
 
         if (this.progress != null && completeValue != nint.Zero)
@@ -491,7 +491,7 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
     {
         if (this.cancellationToken.IsCancellationRequested)
         {
-            return unchecked((int)0x80004004); // E_ABORT
+            return HResult.Abort;
         }
 
         if (this.progress != null && completeValue != nint.Zero)
@@ -514,7 +514,7 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
         this.currentFileStream = null;
         outStream = nint.Zero;
 
-        if (askExtractMode != 0) // 0 = kExtract
+        if (askExtractMode != AskMode.Extract)
         {
             return 0;
         }
@@ -582,7 +582,7 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
         if (this.password == null)
         {
             password = nint.Zero;
-            return unchecked((int)0x80004004); // E_ABORT
+            return HResult.Abort;
         }
         password = Marshal.StringToBSTR(this.password);
         return 0;
@@ -774,7 +774,7 @@ internal partial class MergeUpdateCallback : UpdateCallbackBase
             else
             {
                 size = (ulong)(item.Size ?? 0);
-                attrs = 0x20;
+                attrs = (uint)FileAttributes.Archive;
                 long now = DateTime.UtcNow.ToFileTimeUtc();
                 ctime = now;
                 atime = now;

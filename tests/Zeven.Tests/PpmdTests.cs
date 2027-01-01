@@ -92,9 +92,10 @@ public class PpmdCodecTests
         using var compressed = new MemoryStream();
         PpmdCodec.Compress(new MemoryStream([]), compressed);
 
-        // Header: 4 magic + 8 codecId + 2 propLen + 2 reserved + 5 props + 4 CRC = 25
-        // EndMarker: 16 zeros = total 41
-        Assert.Equal(41, compressed.Length);
+        Assert.Equal(
+                ZevenWireLayout.HeaderSizeWithoutProperties + ZevenWireLayout.PpmdPropertySize
+                        + ZevenWireLayout.EndMarkerSize,
+                compressed.Length);
 
         compressed.Position = 0;
         byte[] magic = new byte[4];
@@ -461,10 +462,9 @@ public class ZevenFormatTests
         using var ms = new MemoryStream();
         ZevenFormat.WriteChunk(ms, 100, data);
 
-        // Corrupt a byte in the compressed data region (starts at offset 16)
-        ms.Position = 16;
+        ms.Position = ZevenWireLayout.ChunkHeaderSize;
         byte orig = (byte)ms.ReadByte();
-        ms.Position = 16;
+        ms.Position = ZevenWireLayout.ChunkHeaderSize;
         ms.WriteByte((byte)(orig ^ 0xFF));
 
         ms.Position = 0;
@@ -488,7 +488,7 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        Span<byte> header = stackalloc byte[16];
+        Span<byte> header = stackalloc byte[ZevenWireLayout.ChunkHeaderSize];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, 100);
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], -1);
         ms.Write(header);
@@ -502,7 +502,7 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        Span<byte> header = stackalloc byte[16];
+        Span<byte> header = stackalloc byte[ZevenWireLayout.ChunkHeaderSize];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, 0);
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], 42);
         ms.Write(header);
@@ -516,7 +516,7 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        Span<byte> header = stackalloc byte[16];
+        Span<byte> header = stackalloc byte[ZevenWireLayout.ChunkHeaderSize];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, -1);
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], 10);
         ms.Write(header);
@@ -530,7 +530,7 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        Span<byte> header = stackalloc byte[16];
+        Span<byte> header = stackalloc byte[ZevenWireLayout.ChunkHeaderSize];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, 500);
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], 1000);
         ms.Write(header);
@@ -543,7 +543,7 @@ public class ZevenFormatTests
     [Fact]
     public void ReadHeader_ReturnsCorrectCodecId()
     {
-        ulong codecId = 0x04F71101;
+        ulong codecId = CodecId.Zstd;
 
         using var ms = new MemoryStream();
         ZevenFormat.WriteHeader(ms, codecId, [0xAA, 0xBB]);
@@ -560,12 +560,12 @@ public class ZevenFormatTests
         byte[] props = [0x01, 0x02, 0x03];
 
         using var ms = new MemoryStream();
-        ZevenFormat.WriteHeader(ms, 0x04F71102, props);
+        ZevenFormat.WriteHeader(ms, CodecId.Brotli, props);
 
         ms.Position = 0;
         var header = ZevenFormat.ReadHeader(ms);
 
-        Assert.Equal((ulong)0x04F71102, header.CodecId);
+        Assert.Equal(CodecId.Brotli, header.CodecId);
         Assert.Equal(props, header.PropertyHeader);
     }
 

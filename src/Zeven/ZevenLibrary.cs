@@ -502,6 +502,8 @@ public sealed class ZevenLibrary : IDisposable
 /// <summary>An opened archive. It reads from the source stream until disposed.</summary>
 public sealed class ArchiveHandle : IDisposable
 {
+    private const uint AllItems = uint.MaxValue;
+
     internal IInArchive Archive { get; }
     internal StrategyBasedComWrappers ComWrappers { get; }
     internal nint NativeArchivePtr { get; set; }
@@ -599,7 +601,7 @@ public sealed class ArchiveHandle : IDisposable
         var callback = new ExtractCallback(
                 this.Archive, this.ComWrappers, this.password,
                 progress, cancellationToken);
-        this.CallExtract(null, 0, callback, cancellationToken);
+        this.CallExtract(null, ExtractMode.Extract, callback, cancellationToken);
 
         if (callback.Failures.Count > 0)
         {
@@ -631,7 +633,7 @@ public sealed class ArchiveHandle : IDisposable
         var callback = new ExtractCallback(
                 this.Archive, this.ComWrappers, this.password,
                 progress, cancellationToken);
-        this.CallExtract(indices, 0, callback, cancellationToken);
+        this.CallExtract(indices, ExtractMode.Extract, callback, cancellationToken);
 
         if (callback.Failures.Count > 0)
         {
@@ -676,7 +678,7 @@ public sealed class ArchiveHandle : IDisposable
         int hr;
         try
         {
-            hr = this.ExtractItems([entry.Index], 0, callbackPtr);
+            hr = this.ExtractItems([entry.Index], ExtractMode.Extract, callbackPtr);
         }
         finally
         {
@@ -709,8 +711,7 @@ public sealed class ArchiveHandle : IDisposable
         var callback = new ExtractCallback(
                 this.Archive, this.ComWrappers, this.password,
                 progress, cancellationToken);
-        // numItems = 0xFFFFFFFF means "all", testMode = 1
-        this.CallExtract(null, 1, callback, cancellationToken);
+        this.CallExtract(null, ExtractMode.Test, callback, cancellationToken);
 
         if (callback.Failures.Count > 0)
         {
@@ -737,7 +738,7 @@ public sealed class ArchiveHandle : IDisposable
         int hr;
         try
         {
-            hr = this.Archive.Extract(nint.Zero, 0xFFFFFFFF, 0, callbackPtr);
+            hr = this.Archive.Extract(nint.Zero, AllItems, ExtractMode.Extract, callbackPtr);
         }
         finally
         {
@@ -789,7 +790,7 @@ public sealed class ArchiveHandle : IDisposable
         {
             if (indices == null)
             {
-                hr = this.Archive.Extract(nint.Zero, 0xFFFFFFFF, testMode, callbackPtr);
+                hr = this.Archive.Extract(nint.Zero, AllItems, testMode, callbackPtr);
             }
             else
             {

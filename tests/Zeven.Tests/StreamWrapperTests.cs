@@ -14,7 +14,7 @@ public class InStreamWrapperTests
 
         int hr = NativeCall.Read(wrapper, buffer, (uint)buffer.Length, out uint processed);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(5u, processed);
         Assert.Equal(sourceData, buffer);
     }
@@ -29,7 +29,7 @@ public class InStreamWrapperTests
 
         int hr = NativeCall.Read(wrapper, buffer, 0, out uint processed);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(0u, processed);
     }
 
@@ -42,7 +42,7 @@ public class InStreamWrapperTests
 
         int hr = NativeCall.Read(wrapper, buffer, (uint)buffer.Length, out uint processed);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(0u, processed);
     }
 
@@ -55,7 +55,7 @@ public class InStreamWrapperTests
 
         int hr = wrapper.Seek(3, (uint)SeekOrigin.Begin, nint.Zero);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(3, stream.Position);
     }
 
@@ -68,7 +68,7 @@ public class InStreamWrapperTests
 
         int hr = NativeCall.Seek(wrapper, 5, SeekOrigin.Begin, out ulong newPos);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(5UL, newPos);
     }
 }
@@ -84,7 +84,7 @@ public class OutStreamWrapperTests
 
         int hr = NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out uint processed);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(5u, processed);
         Assert.Equal(dataToWrite, stream.ToArray());
     }
@@ -98,7 +98,7 @@ public class OutStreamWrapperTests
 
         int hr = NativeCall.Write(wrapper, dataToWrite, 0, out uint processed);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(0u, processed);
         Assert.Empty(stream.ToArray());
     }
@@ -112,7 +112,7 @@ public class OutStreamWrapperTests
 
         int hr = NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out uint processed);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal((uint)dataToWrite.Length, processed);
     }
 
@@ -127,7 +127,7 @@ public class OutStreamWrapperTests
 
         int hr = wrapper.Seek(2, (uint)SeekOrigin.Begin, nint.Zero);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(2, stream.Position);
     }
 
@@ -139,7 +139,7 @@ public class OutStreamWrapperTests
 
         int hr = NativeCall.Seek(wrapper, 10, SeekOrigin.Begin, out ulong newPos);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(10UL, newPos);
     }
 
@@ -151,7 +151,7 @@ public class OutStreamWrapperTests
 
         int hr = wrapper.SetSize(100);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(100L, stream.Length);
     }
 
@@ -167,7 +167,7 @@ public class OutStreamWrapperTests
 
         int hr = wrapper.SetSize(50);
 
-        Assert.Equal(0, hr);
+        Assert.Equal(HResult.Ok, hr);
         Assert.Equal(50L, stream.Length);
     }
 }
