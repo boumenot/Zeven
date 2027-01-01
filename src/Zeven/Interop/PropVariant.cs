@@ -42,11 +42,21 @@ public struct PropVariant
     /// <summary>Returns false unless VarType is VT_BOOL; any nonzero VARIANT_BOOL reads as true.</summary>
     public readonly bool GetBool() => VarType == VT_BOOL && BoolValue != 0;
 
-    /// <summary>Returns 0 unless VarType is VT_UI8 or VT_I8; VT_I8 is reinterpreted, not range-checked.</summary>
-    public readonly ulong GetUInt64() => VarType is VT_UI8 or VT_I8 ? ULongValue : 0;
+    /// <summary>Returns 0 unless VarType is VT_UI8 or a non-negative VT_I8, the same as a missing value.</summary>
+    public readonly ulong GetUInt64() => this.VarType switch
+    {
+        VT_UI8 => this.ULongValue,
+        VT_I8 when this.LongValue >= 0 => (ulong)this.LongValue,
+        _ => 0,
+    };
 
-    /// <summary>Returns 0 unless VarType is VT_UI4 or VT_I4; VT_I4 is reinterpreted, not range-checked.</summary>
-    public readonly uint GetUInt32() => VarType is VT_UI4 or VT_I4 ? UIntValue : 0;
+    /// <summary>Returns 0 unless VarType is VT_UI4 or a non-negative VT_I4, the same as a missing value.</summary>
+    public readonly uint GetUInt32() => this.VarType switch
+    {
+        VT_UI4 => this.UIntValue,
+        VT_I4 when this.IntValue >= 0 => (uint)this.IntValue,
+        _ => 0,
+    };
 
     /// <summary>Returns a UTC DateTime, or null unless VarType is VT_FILETIME with a nonzero value.</summary>
     public readonly DateTime? GetFileTime()

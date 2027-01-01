@@ -47,6 +47,29 @@ public class PropVariantTests
         Assert.Equal(99ul, pv.GetUInt64());
     }
 
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(long.MinValue)]
+    public void GetUInt64_NegativeVtI8_ReturnsZero(long value)
+    {
+        var pv = new PropVariant { VarType = PropVariant.VT_I8, LongValue = value };
+        Assert.Equal(0ul, pv.GetUInt64());
+    }
+
+    [Fact]
+    public void GetUInt64_MaxVtI8_ReturnsValue()
+    {
+        var pv = new PropVariant { VarType = PropVariant.VT_I8, LongValue = long.MaxValue };
+        Assert.Equal((ulong)long.MaxValue, pv.GetUInt64());
+    }
+
+    [Fact]
+    public void GetUInt64_VtUI8AboveInt64_ReturnsValue()
+    {
+        var pv = new PropVariant { VarType = PropVariant.VT_UI8, ULongValue = ulong.MaxValue };
+        Assert.Equal(ulong.MaxValue, pv.GetUInt64());
+    }
+
     [Fact]
     public void GetUInt64_WrongType_ReturnsZero()
     {
@@ -70,6 +93,29 @@ public class PropVariantTests
     {
         var pv = new PropVariant { VarType = PropVariant.VT_I4, UIntValue = 7 };
         Assert.Equal(7u, pv.GetUInt32());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    public void GetUInt32_NegativeVtI4_ReturnsZero(int value)
+    {
+        var pv = new PropVariant { VarType = PropVariant.VT_I4, IntValue = value };
+        Assert.Equal(0u, pv.GetUInt32());
+    }
+
+    [Fact]
+    public void GetUInt32_MaxVtI4_ReturnsValue()
+    {
+        var pv = new PropVariant { VarType = PropVariant.VT_I4, IntValue = int.MaxValue };
+        Assert.Equal((uint)int.MaxValue, pv.GetUInt32());
+    }
+
+    [Fact]
+    public void GetUInt32_VtUI4AboveInt32_ReturnsValue()
+    {
+        var pv = new PropVariant { VarType = PropVariant.VT_UI4, UIntValue = uint.MaxValue };
+        Assert.Equal(uint.MaxValue, pv.GetUInt32());
     }
 
     [Fact]

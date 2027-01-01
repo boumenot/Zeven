@@ -18,7 +18,19 @@ public class Lzma2Options : ICodecOptions
     public int ChunkSize { get; init; } = DefaultChunkSize;
 
     /// <summary>Dictionary size in bytes. 7-Zip rejects values above 4 GiB.</summary>
-    public long? DictionarySize { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long? DictionarySize
+    {
+        get;
+        init
+        {
+            if (value.HasValue)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(value.Value, nameof(value));
+            }
+            field = value;
+        }
+    }
 
     /// <summary>Number of fast bytes for match finder (5-273).</summary>
     public int? NumFastBytes { get; init; }
