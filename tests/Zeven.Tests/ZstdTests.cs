@@ -5,12 +5,8 @@ using Zeven.Interop;
 namespace Zeven.Tests;
 
 [Trait(Requires.Name, Requires.SevenZipZs)]
-public class ZstdCodecTests
+public class ZstdCodecTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static ZstdCodecTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void RoundTrip_SmallData()
     {
@@ -103,12 +99,8 @@ public class ZstdCodecTests
 }
 
 [Trait(Requires.Name, Requires.SevenZipZs)]
-public class ZstdStreamTests
+public class ZstdStreamTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static ZstdStreamTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void WriteRead_RoundTrip()
     {

@@ -23,9 +23,9 @@ public class PpmdOptions : ICodecOptions
     /// <summary>Maximum uncompressed bytes per chunk. Default: 16 MB.</summary>
     public int ChunkSize { get; init; } = DefaultChunkSize;
 
-    public Dictionary<uint, object> GetProperties()
+    public IReadOnlyDictionary<CoderPropId, PropertyValue> GetProperties()
     {
-        var props = new Dictionary<uint, object>
+        var props = new Dictionary<CoderPropId, PropertyValue>
         {
             [CoderPropId.Level] = (uint)this.Level
         };
@@ -36,9 +36,7 @@ public class PpmdOptions : ICodecOptions
         }
         if (this.MemorySize.HasValue)
         {
-            props[CoderPropId.UsedMemorySize] = this.MemorySize.Value <= uint.MaxValue
-                ? (object)(uint)this.MemorySize.Value
-                : (object)(ulong)this.MemorySize.Value;
+            props[CoderPropId.UsedMemorySize] = PropertyValue.FromSize(this.MemorySize.Value);
         }
 
         return props;

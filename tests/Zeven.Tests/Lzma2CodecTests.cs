@@ -4,7 +4,7 @@ using Zeven.Interop;
 
 namespace Zeven.Tests;
 
-public class Lzma2CodecTests
+public class Lzma2CodecTests : IClassFixture<ZevenLibraryFixture>
 {
     static string DllPath => TestPaths.DllPath;
 

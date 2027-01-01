@@ -3,12 +3,8 @@ using Zeven;
 
 namespace Zeven.Tests;
 
-public class Lzma2StreamTests
+public class Lzma2StreamTests : IClassFixture<ZevenLibraryFixture>
 {
-    static string DllPath => TestPaths.DllPath;
-
-    static Lzma2StreamTests() => ZevenLibrary.Load(DllPath);
-
     [Fact]
     public void WriteRead_RoundTrip()
     {

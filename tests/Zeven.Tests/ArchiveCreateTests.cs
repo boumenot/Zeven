@@ -556,4 +556,22 @@ public class ArchiveCreateTests
             Directory.Delete(tempDir, true);
         }
     }
+
+    [Fact]
+    public void CreateArchive_DefaultPropertyValue_ThrowsArgumentException()
+    {
+        using var lib = ZevenLibrary.Load(DllPath);
+        var files = new Dictionary<string, byte[]> { ["test.txt"] = "data"u8.ToArray() };
+
+        using var ms = new MemoryStream();
+        Assert.Throws<ArgumentException>(() => lib.CreateArchive("7z", ms, files, new DefaultValueOptions()));
+    }
+
+    private sealed class DefaultValueOptions : IArchiveCreateOptions
+    {
+        public IEnumerable<(string Name, PropertyValue Value)> GetProperties()
+        {
+            yield return (ArchivePropName.Level, default);
+        }
+    }
 }
