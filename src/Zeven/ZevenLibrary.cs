@@ -483,7 +483,10 @@ public sealed class ZevenLibrary : IDisposable
             Guid classId = Guid.Empty;
             if (pv.VarType == PropVariant.VT_BSTR && pv.PointerValue != nint.Zero)
             {
-                // ClassID is stored as binary GUID in a BSTR (raw bytes, not string)
+                // SAFETY: 7-Zip's GetHandlerProperty2 returns kClassID through SetPropGUID,
+                // which stores the raw GUID bytes in a BSTR allocated with
+                // SysAllocStringByteLen(&guid, sizeof(GUID)). Those 16 bytes stay valid
+                // until PropVariantClear below.
                 unsafe { classId = *(Guid*)pv.PointerValue; }
             }
             NativeMethods.PropVariantClear(ref pv);
@@ -549,9 +552,11 @@ public sealed class ArchiveHandle : IDisposable
         int hr;
         try
         {
+            ulong scanSize = maxCheckStartPosition;
+            // SAFETY: IInArchive::Open reads the const UInt64* maxCheckStartPosition only
+            // during the call; `scanSize` is a local that outlives it.
             unsafe
             {
-                ulong scanSize = maxCheckStartPosition;
                 hr = this.Archive.Open(streamPtr, (nint)(&scanSize), callbackPtr);
             }
         }
@@ -687,14 +692,7 @@ public sealed class ArchiveHandle : IDisposable
         int hr;
         try
         {
-            unsafe
-            {
-                var indices = new uint[] { entry.Index };
-                fixed (uint* pIdx = indices)
-                {
-                    hr = this.Archive.Extract((nint)pIdx, 1, 0, callbackPtr);
-                }
-            }
+            hr = this.ExtractItems([entry.Index], 0, callbackPtr);
         }
         finally
         {
@@ -781,6 +779,19 @@ public sealed class ArchiveHandle : IDisposable
         }
     }
 
+    private int ExtractItems(ReadOnlySpan<uint> indices, int testMode, nint callbackPtr)
+    {
+        // SAFETY: IInArchive::Extract reads `numItems` indices during the call only.
+        // The count comes from the pinned span itself.
+        unsafe
+        {
+            fixed (uint* pIndices = indices)
+            {
+                return this.Archive.Extract((nint)pIndices, (uint)indices.Length, testMode, callbackPtr);
+            }
+        }
+    }
+
     private void CallExtract(uint[]? indices, int testMode, ExtractCallback callback,
             CancellationToken cancellationToken)
     {
@@ -800,14 +811,7 @@ public sealed class ArchiveHandle : IDisposable
             {
                 var sorted = (uint[])indices.Clone();
                 Array.Sort(sorted);
-
-                unsafe
-                {
-                    fixed (uint* pIndices = sorted)
-                    {
-                        hr = this.Archive.Extract((nint)pIndices, (uint)sorted.Length, testMode, callbackPtr);
-                    }
-                }
+                hr = this.ExtractItems(sorted, testMode, callbackPtr);
             }
         }
         finally

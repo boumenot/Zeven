@@ -29,17 +29,19 @@ internal static class Codec
         try
         {
             int hr;
-            unsafe
+            if (outSize >= 0)
             {
-                if (outSize >= 0)
+                ulong size = (ulong)outSize;
+                // SAFETY: ICompressCoder::Code reads the const UInt64* outSize only during
+                // the call; `size` is a local that outlives it.
+                unsafe
                 {
-                    ulong size = (ulong)outSize;
                     hr = coder.Code(inPtr, outPtr, nint.Zero, (nint)(&size), nint.Zero);
                 }
-                else
-                {
-                    hr = coder.Code(inPtr, outPtr, nint.Zero, nint.Zero, nint.Zero);
-                }
+            }
+            else
+            {
+                hr = coder.Code(inPtr, outPtr, nint.Zero, nint.Zero, nint.Zero);
             }
 
             Marshal.ThrowExceptionForHR(hr);
@@ -63,30 +65,38 @@ internal static class Codec
             return;
         }
 
-        unsafe
+        Span<uint> propIds = stackalloc uint[props.Count];
+        Span<PropVariant> propVals = stackalloc PropVariant[props.Count];
+
+        int allocatedCount = 0;
+        try
         {
-            var propIds = stackalloc uint[props.Count];
-            var propVals = stackalloc PropVariant[props.Count];
-
-            int allocatedCount = 0;
-            try
+            foreach (var (propId, value) in props)
             {
-                foreach (var (propId, value) in props)
-                {
-                    propIds[allocatedCount] = propId;
-                    propVals[allocatedCount] = PropVariant.FromObject(value);
-                    allocatedCount++;
-                }
-
-                int hr = setProps.SetCoderProperties((nint)propIds, (nint)propVals, (uint)props.Count);
-                Marshal.ThrowExceptionForHR(hr);
+                propIds[allocatedCount] = propId;
+                propVals[allocatedCount] = PropVariant.FromObject(value);
+                allocatedCount++;
             }
-            finally
+
+            int hr;
+            // SAFETY: SetCoderProperties reads `props.Count` elements from each array
+            // during the call only. Both spans are stack memory holding exactly that
+            // many elements.
+            unsafe
             {
-                for (int j = 0; j < allocatedCount; j++)
+                fixed (uint* pIds = propIds)
+                fixed (PropVariant* pVals = propVals)
                 {
-                    propVals[j].FreeBstr();
+                    hr = setProps.SetCoderProperties((nint)pIds, (nint)pVals, (uint)props.Count);
                 }
+            }
+            Marshal.ThrowExceptionForHR(hr);
+        }
+        finally
+        {
+            for (int j = 0; j < allocatedCount; j++)
+            {
+                propVals[j].FreeBstr();
             }
         }
     }
@@ -246,15 +256,18 @@ internal static class Codec
                 {
                     var setDecProps = (ICompressSetDecoderProperties2)cw.GetOrCreateObjectForComInstance(
                         setDecPropsPtr, CreateObjectFlags.UniqueInstance);
+                    int hr;
+                    // SAFETY: SetDecoderProperties2 reads `size` bytes during the call only.
+                    // The length comes from the pinned array itself.
                     unsafe
                     {
                         fixed (byte* pProps = propertyHeader)
                         {
-                            int hr = setDecProps.SetDecoderProperties2(
+                            hr = setDecProps.SetDecoderProperties2(
                                 (nint)pProps, (uint)propertyHeader.Length);
-                            Marshal.ThrowExceptionForHR(hr);
                         }
                     }
+                    Marshal.ThrowExceptionForHR(hr);
                 }
                 finally
                 {
