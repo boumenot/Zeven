@@ -5,17 +5,10 @@ using Zeven.Interop;
 namespace Zeven;
 
 /// <summary>
-/// Generic base class for incremental compression/decompression streams using
-/// the Zeven chunked wire format. Typed wrappers (PpmdStream, ZstdStream, etc.)
-/// inherit from this class and forward constructors.
-///
-/// Compress mode: buffers writes into a chunk buffer, flushing full chunks to the
-/// inner stream via <see cref="ZevenFormat"/> framing.
-///
-/// Decompress mode: reads chunks from the inner stream, decompresses each one, and
-/// serves data from the decompressed buffer.
-///
-/// The chunk buffer is rented from <see cref="ArrayPool{T}"/> to avoid LOH allocations.
+/// Incremental compression or decompression using the Zeven chunked wire format.
+/// Compress mode compresses each ChunkSize block, or a partial block on Flush, as an
+/// independent chunk. Decompress mode reads and validates the stream header in the
+/// constructor.
 /// </summary>
 public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new()
 {
@@ -25,14 +18,12 @@ public class ZevenStream<TOptions> : Stream where TOptions : ICodecOptions, new(
     private readonly int chunkSize;
     private bool disposed;
 
-    // Compress mode state
     private readonly TOptions? options;
     private readonly byte[]? propertyHeader;
     private byte[]? chunkBuffer;
     private int chunkBufferUsed;
     private bool headerWritten;
 
-    // Decompress mode state
     private readonly ulong decompressCodecId;
     private readonly byte[]? decompressPropertyHeader;
     private MemoryStream? decompressedBuffer;

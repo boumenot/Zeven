@@ -3,7 +3,6 @@ using Zeven.Interop;
 namespace Zeven;
 
 /// <summary>
-/// Compression options for the LZMA2 codec.
 /// All properties except Level are optional — null means let 7-Zip decide.
 /// </summary>
 public class Lzma2Options : ICodecOptions
@@ -15,16 +14,15 @@ public class Lzma2Options : ICodecOptions
     /// <summary>Compression level 0-9. Default: 5.</summary>
     public int Level { get; init; } = 5;
 
-    /// <summary>Maximum uncompressed bytes per chunk for streaming compression. Default: 16 MB. Only used by Lzma2Stream; Lzma2Codec writes a single chunk.</summary>
+    /// <summary>Maximum uncompressed bytes per chunk. Default: 16 MB.</summary>
     public int ChunkSize { get; init; } = DefaultChunkSize;
 
-    /// <summary>Dictionary size in bytes (e.g., 64*1024*1024 for 64MB). Up to 4GB.</summary>
+    /// <summary>Dictionary size in bytes. 7-Zip rejects values above 4 GiB.</summary>
     public long? DictionarySize { get; init; }
 
     /// <summary>Number of fast bytes for match finder (5-273).</summary>
     public int? NumFastBytes { get; init; }
 
-    /// <summary>Number of threads. null = let 7-Zip decide (~2 threads).</summary>
     public int? NumThreads { get; init; }
 
     /// <summary>LZMA2 block size in bytes for multi-threaded encoding.</summary>

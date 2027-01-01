@@ -1,6 +1,5 @@
 namespace Zeven;
 
-/// <summary>Options for .7z archive creation.</summary>
 public class SevenZipCreateOptions : IArchiveCreateOptions
 {
     /// <summary>Compression level 0-9.</summary>
@@ -9,10 +8,8 @@ public class SevenZipCreateOptions : IArchiveCreateOptions
     /// <summary>Compression method: "LZMA2", "PPMd", "Zstd", "BZip2", "Deflate", "Copy".</summary>
     public string? Method { get; init; }
 
-    /// <summary>Enable solid archive mode.</summary>
     public bool? Solid { get; init; }
 
-    /// <summary>Number of CPU threads.</summary>
     public int? NumThreads { get; init; }
 
     /// <summary>Encrypt file names in addition to content.</summary>

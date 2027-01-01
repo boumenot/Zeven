@@ -1,6 +1,5 @@
 namespace Zeven;
 
-/// <summary>Options for gzip archive creation.</summary>
 public class GZipCreateOptions : IArchiveCreateOptions
 {
     /// <summary>Compression level 0-9.</summary>

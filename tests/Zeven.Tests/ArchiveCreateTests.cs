@@ -19,7 +19,6 @@ public class ArchiveCreateTests
         using var lib = ZevenLibrary.Load(DllPath);
         var format = lib.Formats.First(f => f.Name == "7z");
 
-        // Create archive to MemoryStream
         byte[] archiveBytes;
         using (var outStream = new MemoryStream())
         {
@@ -29,7 +28,6 @@ public class ArchiveCreateTests
 
         Assert.True(archiveBytes.Length > 0, "Archive should be non-empty");
 
-        // Read it back and verify
         using var inStream = new MemoryStream(archiveBytes);
         using var handle = lib.OpenArchive(format.ClassId, inStream);
 
@@ -69,7 +67,6 @@ public class ArchiveCreateTests
     [Fact]
     public void CreateArchive_LargeFile_RoundTrips()
     {
-        // 1MB of pseudo-random data
         var rng = new Random(42);
         var largeData = new byte[1024 * 1024];
         rng.NextBytes(largeData);
@@ -102,7 +99,6 @@ public class ArchiveCreateTests
 
         try
         {
-            // Create source files
             File.WriteAllText(Path.Combine(tempDir, "hello.txt"), "Hello from disk!");
             File.WriteAllBytes(Path.Combine(tempDir, "data.bin"), new byte[1000]);
 
@@ -112,11 +108,9 @@ public class ArchiveCreateTests
                 ["data.bin"] = Path.Combine(tempDir, "data.bin"),
             };
 
-            // Create archive
             using var archiveStream = new MemoryStream();
             lib.CreateArchive(FormatClsid.SevenZip, archiveStream, files);
 
-            // Verify by extracting with existing API
             archiveStream.Position = 0;
             using var handle = lib.OpenArchive(FormatClsid.SevenZip, archiveStream);
             var extracted = handle.ExtractAll();
@@ -139,7 +133,6 @@ public class ArchiveCreateTests
 
         try
         {
-            // Create an archive with known content
             var files = new Dictionary<string, byte[]>
             {
                 ["doc.txt"] = System.Text.Encoding.UTF8.GetBytes("Test content"),
@@ -148,7 +141,6 @@ public class ArchiveCreateTests
             using var archiveStream = new MemoryStream();
             lib.CreateArchive(FormatClsid.SevenZip, archiveStream, files);
 
-            // Extract to disk
             archiveStream.Position = 0;
             using var handle = lib.OpenArchive(FormatClsid.SevenZip, archiveStream);
 
@@ -190,7 +182,6 @@ public class ArchiveCreateTests
     [Fact]
     public void ExtractTo_TraversalPath_BlockedEndToEnd()
     {
-        // Craft a zip with a malicious "../escape.txt" entry using System.IO.Compression
         using var zipStream = new MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(
                 zipStream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
@@ -211,10 +202,8 @@ public class ArchiveCreateTests
             zipStream.Position = 0;
             using var handle = lib.OpenArchive(FormatClsid.Zip, zipStream);
 
-            // ExtractTo must reject the traversal path
             Assert.ThrowsAny<Exception>(() => handle.ExtractTo(extractDir));
 
-            // The escaped file must not exist
             Assert.False(File.Exists(escapePath),
                     "Zip Slip: file was written outside the target directory.");
         }

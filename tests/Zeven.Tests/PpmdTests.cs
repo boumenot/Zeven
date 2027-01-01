@@ -29,7 +29,6 @@ public class PpmdCodecTests
     [Fact]
     public void RoundTrip_TextData()
     {
-        // PPMd excels at text
         var text = string.Join("\n", Enumerable.Range(0, 1000).Select(i => $"Line {i}: The quick brown fox jumps over the lazy dog."));
         var original = System.Text.Encoding.UTF8.GetBytes(text);
 
@@ -124,9 +123,9 @@ public class PpmdCodecTests
     }
 
     [Theory]
-    [InlineData(1 << 20)]       // 1 MB
-    [InlineData(4 * 1024 * 1024)]  // 4 MB
-    [InlineData(16 * 1024 * 1024)] // 16 MB
+    [InlineData(1 << 20)]
+    [InlineData(4 * 1024 * 1024)]
+    [InlineData(16 * 1024 * 1024)]
     public void PpmdOptions_MemorySize_ValidValues(long memorySize)
     {
         var original = new byte[200];
@@ -278,7 +277,6 @@ public class PpmdStreamTests
         using var compressed = new MemoryStream();
         using (var compressor = new PpmdStream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
-            // Write nothing
         }
 
         compressed.Position = 0;
@@ -303,7 +301,6 @@ public class PpmdStreamTests
             compressor.Write(data);
             compressor.Flush();
 
-            // After Flush, some compressed data should be in the output
             Assert.True(compressed.Length > 0, "Flush should emit data to output stream");
         }
     }
@@ -360,7 +357,7 @@ public class PpmdStreamTests
     {
         var stream = new PpmdStream(new MemoryStream(), CompressionMode.Compress);
         stream.Dispose();
-        stream.Dispose(); // should not throw
+        stream.Dispose();
     }
 
     [Fact]
@@ -416,7 +413,6 @@ public class ZevenFormatTests
         using var ms = new MemoryStream();
         ZevenFormat.WriteHeader(ms, 0x030401, props);
 
-        // Corrupt the last CRC byte
         ms.Position = ms.Length - 1;
         byte last = (byte)ms.ReadByte();
         ms.Position = ms.Length - 1;
@@ -492,10 +488,8 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        // Write uncompressed size > 0
         Span<byte> header = stackalloc byte[16];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, 100);
-        // Write negative compressed size
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], -1);
         ms.Write(header);
 
@@ -508,7 +502,6 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        // uncompressedSize = 0 (end marker signal) but compressedSize != 0 (corrupt)
         Span<byte> header = stackalloc byte[16];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, 0);
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], 42);
@@ -537,12 +530,10 @@ public class ZevenFormatTests
     {
         using var ms = new MemoryStream();
 
-        // Write header claiming 1000 bytes of compressed data
         Span<byte> header = stackalloc byte[16];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header, 500);
         System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(header[8..], 1000);
         ms.Write(header);
-        // Only write 10 bytes instead of 1000
         ms.Write(new byte[10]);
 
         ms.Position = 0;
@@ -552,7 +543,7 @@ public class ZevenFormatTests
     [Fact]
     public void ReadHeader_ReturnsCorrectCodecId()
     {
-        ulong codecId = 0x04F71101; // Zstd
+        ulong codecId = 0x04F71101;
 
         using var ms = new MemoryStream();
         ZevenFormat.WriteHeader(ms, codecId, [0xAA, 0xBB]);
@@ -566,7 +557,7 @@ public class ZevenFormatTests
     [Fact]
     public void WriteHeader_VariablePropertyLength()
     {
-        byte[] props = [0x01, 0x02, 0x03]; // 3-byte Brotli-size props
+        byte[] props = [0x01, 0x02, 0x03];
 
         using var ms = new MemoryStream();
         ZevenFormat.WriteHeader(ms, 0x04F71102, props);

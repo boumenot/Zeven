@@ -17,8 +17,8 @@ internal static class ZevenFormat
     private const long MaxUncompressedChunkSize = 1024 * 1024 * 1024; // 1 GB
 
     /// <summary>
-    /// Writes the 16-byte stream header: magic + codec ID + property length + reserved +
-    /// property header + CRC32.
+    /// Writes the stream header: 4-byte magic, 8-byte codec ID, 2-byte property length,
+    /// 2 reserved bytes, the property header, then its CRC32.
     /// </summary>
     public static void WriteHeader(Stream output, ulong codecId,
             ReadOnlySpan<byte> propertyHeader)
@@ -40,8 +40,8 @@ internal static class ZevenFormat
     }
 
     /// <summary>
-    /// Reads and validates the stream header. Returns a <see cref="ZevenHeader"/> with
-    /// the codec ID and property header bytes.
+    /// Throws <see cref="InvalidDataException"/> on bad magic, truncated input, or a
+    /// property-header CRC mismatch.
     /// </summary>
     public static ZevenHeader ReadHeader(Stream input)
     {

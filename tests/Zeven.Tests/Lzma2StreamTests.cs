@@ -7,7 +7,6 @@ public class Lzma2StreamTests
 {
     static string DllPath => TestPaths.DllPath;
 
-    // Ensure library is loaded
     static Lzma2StreamTests() => ZevenLibrary.Load(DllPath);
 
     [Fact]
@@ -16,14 +15,12 @@ public class Lzma2StreamTests
         var original = new byte[1000];
         new Random(42).NextBytes(original);
 
-        // Compress
         using var compressed = new MemoryStream();
         using (var compressor = new Lzma2Stream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
             compressor.Write(original);
         }
 
-        // Decompress
         compressed.Position = 0;
         using var decompressor = new Lzma2Stream(compressed, CompressionMode.Decompress);
         using var result = new MemoryStream();
@@ -41,7 +38,6 @@ public class Lzma2StreamTests
         using var compressed = new MemoryStream();
         using (var compressor = new Lzma2Stream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
-            // Write in small chunks
             for (int i = 0; i < original.Length; i += 100)
             {
                 int len = Math.Min(100, original.Length - i);
@@ -73,8 +69,7 @@ public class Lzma2StreamTests
         using var decompressor = new Lzma2Stream(compressed, CompressionMode.Decompress);
         using var result = new MemoryStream();
 
-        // Read in small chunks
-        var buffer = new byte[37]; // odd size to test partial reads
+        var buffer = new byte[37];
         int bytesRead;
         while ((bytesRead = decompressor.Read(buffer, 0, buffer.Length)) > 0)
         {
@@ -97,7 +92,6 @@ public class Lzma2StreamTests
         }
 
         ms.Position = 0;
-        // Write a valid compressed stream first
         using var compressed = new MemoryStream();
         Lzma2Codec.Compress(new MemoryStream(new byte[1]), compressed);
         compressed.Position = 0;
@@ -120,7 +114,6 @@ public class Lzma2StreamTests
         var compressor = new Lzma2Stream(compressed, CompressionMode.Compress, leaveOpen: true);
         compressor.Write(original);
 
-        // Dispose should complete within 5 seconds (no hang)
         var disposeTask = Task.Run(() => compressor.Dispose());
         bool completed = await disposeTask.WaitAsync(TimeSpan.FromSeconds(5))
             .ContinueWith(t => !t.IsFaulted && !t.IsCanceled);
@@ -138,7 +131,6 @@ public class Lzma2StreamTests
             compressor.Write(new byte[] { 1, 2, 3 });
         }
 
-        // Stream should still be usable after dispose
         Assert.True(ms.CanRead, "Inner stream should remain open when leaveOpen=true");
         Assert.True(ms.Length > 0);
     }
@@ -153,7 +145,6 @@ public class Lzma2StreamTests
             compressor.Write(new byte[] { 1, 2, 3 });
         }
 
-        // Stream should be disposed
         Assert.False(ms.CanRead, "Inner stream should be closed when leaveOpen=false");
     }
 
@@ -260,7 +251,6 @@ public class Lzma2StreamTests
         using var compressed = new MemoryStream();
         using (var compressor = new Lzma2Stream(compressed, CompressionMode.Compress, leaveOpen: true))
         {
-            // Write nothing
         }
 
         compressed.Position = 0;
@@ -341,7 +331,7 @@ public class Lzma2StreamTests
     {
         var stream = new Lzma2Stream(new MemoryStream(), CompressionMode.Compress);
         stream.Dispose();
-        stream.Dispose(); // should not throw
+        stream.Dispose();
     }
 
     [Fact]
@@ -355,7 +345,7 @@ public class Lzma2StreamTests
                 leaveOpen: true))
         {
             compressor.Write(data);
-            compressor.Flush(); // should not throw
+            compressor.Flush();
         }
     }
 
@@ -372,7 +362,6 @@ public class Lzma2StreamTests
         {
             compressor.Write(data);
             compressor.Flush();
-            // Write more after flush
             compressor.Write(data);
         }
 
@@ -392,7 +381,7 @@ public class Lzma2StreamTests
     {
         using var compressed = new MemoryStream();
         using var compressor = new Lzma2Stream(compressed, CompressionMode.Compress, leaveOpen: true);
-        compressor.Flush(); // flush with empty buffer — should not throw or emit data
+        compressor.Flush();
         Assert.Equal(0, compressed.Length);
     }
 
@@ -404,7 +393,7 @@ public class Lzma2StreamTests
         compressed.Position = 0;
 
         using var decompressor = new Lzma2Stream(compressed, CompressionMode.Decompress);
-        decompressor.Flush(); // should be a no-op, not throw
+        decompressor.Flush();
     }
 
 }

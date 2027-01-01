@@ -11,7 +11,6 @@ public class ArchiveUpdateTests
     {
         using var lib = ZevenLibrary.Load(DllPath);
 
-        // Create initial archive
         var files = new Dictionary<string, byte[]>
         {
             ["original.txt"] = "original"u8.ToArray(),
@@ -19,7 +18,6 @@ public class ArchiveUpdateTests
         using var initial = new MemoryStream();
         lib.CreateArchive("7z", initial, files);
 
-        // Update: add a new file
         initial.Position = 0;
         using var handle = lib.OpenArchive("7z", initial);
 
@@ -27,7 +25,6 @@ public class ArchiveUpdateTests
         lib.UpdateArchive("7z", handle, updated, u => u
             .Add("new.txt", "new content"u8.ToArray()));
 
-        // Verify
         updated.Position = 0;
         using var verify = lib.OpenArchive("7z", updated);
         var extracted = verify.ExtractAll();

@@ -12,7 +12,6 @@ public class DisposableTests
         using var lib = ZevenLibrary.Load(DllPath);
         var format = lib.Formats.First(f => f.Name == "7z");
 
-        // Create a small archive
         byte[] archiveBytes;
         using (var ms = new MemoryStream())
         {
@@ -20,13 +19,11 @@ public class DisposableTests
             archiveBytes = ms.ToArray();
         }
 
-        // Open, extract, dispose — all within using scope
         Dictionary<string, byte[]> extracted;
         using (var handle = lib.OpenArchive(format.ClassId, new MemoryStream(archiveBytes)))
         {
             extracted = handle.ExtractAll();
         }
-        // After dispose, extracted data is still accessible
         Assert.Equal("A"u8.ToArray(), extracted["a.txt"]);
     }
 
@@ -70,18 +67,11 @@ public class DisposableTests
         Assert.True(typeof(IDisposable).IsAssignableFrom(typeof(ArchiveHandle)));
     }
 
-    /// <summary>
-    /// Regression test for COM pointer leak in CreateInArchive.
-    /// Before the fix, each CreateInArchive call leaked the native COM pointer
-    /// from createObject — refcount never reached 0.
-    /// At 100K iterations, the leak produces ~100 MB growth.
-    /// </summary>
     [Fact]
     [Trait("Category", "Stress")]
     public void CreateAndDisposeArchive_RepeatedlyDoesNotLeakMemory()
     {
         using var lib = ZevenLibrary.Load(DllPath);
-        // Use larger data so each leaked COM object holds meaningful memory
         var data = new byte[256 * 1024];
         new Random(42).NextBytes(data);
         var files = new Dictionary<string, byte[]> { ["data.bin"] = data };
@@ -90,7 +80,6 @@ public class DisposableTests
         lib.CreateArchive("7z", archiveData, files);
         var archiveBytes = archiveData.ToArray();
 
-        // Warmup
         for (int i = 0; i < 10; i++)
         {
             using var handle = lib.OpenArchive("7z", new MemoryStream(archiveBytes));

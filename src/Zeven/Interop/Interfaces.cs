@@ -3,9 +3,6 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace Zeven.Interop;
 
-// ── Stream interfaces ───────────────────────────────────────────────────────
-
-/// <summary>ISequentialInStream — provides sequential read access.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300010000")]
 public partial interface ISequentialInStream
@@ -14,7 +11,6 @@ public partial interface ISequentialInStream
     int Read(nint data, uint size, out uint processedSize);
 }
 
-/// <summary>IInStream — adds seeking to ISequentialInStream.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300030000")]
 public partial interface IInStream : ISequentialInStream
@@ -24,7 +20,6 @@ public partial interface IInStream : ISequentialInStream
     int Seek(long offset, uint seekOrigin, nint newPosition);
 }
 
-/// <summary>ISequentialOutStream — provides sequential write access.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300020000")]
 public partial interface ISequentialOutStream
@@ -33,7 +28,6 @@ public partial interface ISequentialOutStream
     int Write(nint data, uint size, out uint processedSize);
 }
 
-/// <summary>IOutStream — adds seeking and resizing to ISequentialOutStream.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300040000")]
 public partial interface IOutStream : ISequentialOutStream
@@ -45,9 +39,6 @@ public partial interface IOutStream : ISequentialOutStream
     int SetSize(ulong newSize);
 }
 
-// ── Progress ────────────────────────────────────────────────────────────────
-
-/// <summary>IProgress — base progress interface (group=0, sub=5).</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000000050000")]
 public partial interface IProgress
@@ -59,9 +50,6 @@ public partial interface IProgress
     int SetCompleted(nint completeValue); // const UInt64* — nullable
 }
 
-// ── Archive open ────────────────────────────────────────────────────────────
-
-/// <summary>IArchiveOpenCallback — receives progress during archive open.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600100000")]
 public partial interface IArchiveOpenCallback
@@ -73,9 +61,6 @@ public partial interface IArchiveOpenCallback
     int SetCompleted(nint files, nint bytes);
 }
 
-// ── Archive extract ─────────────────────────────────────────────────────────
-
-/// <summary>IArchiveExtractCallback — provides output streams during extraction.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600200000")]
 public partial interface IArchiveExtractCallback : IProgress
@@ -90,10 +75,7 @@ public partial interface IArchiveExtractCallback : IProgress
     int SetOperationResult(int opRes);
 }
 
-// ── IInArchive ──────────────────────────────────────────────────────────────
-
 /// <summary>
-/// IInArchive — main interface for reading archives.
 /// Methods must appear in exact vtable order matching the C++ definition.
 /// </summary>
 [GeneratedComInterface]
@@ -131,9 +113,6 @@ public partial interface IInArchive
     int GetArchivePropertyInfo(uint index, out nint name, out uint propID, out ushort varType);
 }
 
-// ── IOutArchive ─────────────────────────────────────────────────────────────
-
-/// <summary>IOutArchive — creates/updates archives.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600A00000")]
 public partial interface IOutArchive
@@ -145,9 +124,6 @@ public partial interface IOutArchive
     int GetFileTimeType(out uint type);
 }
 
-// ── ISetProperties ──────────────────────────────────────────────────────────
-
-/// <summary>ISetProperties — configures compression options.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600030000")]
 public partial interface ISetProperties
@@ -156,9 +132,6 @@ public partial interface ISetProperties
     int SetProperties(nint names, nint values, uint numProps);
 }
 
-// ── Archive update callbacks ────────────────────────────────────────────────
-
-/// <summary>IArchiveUpdateCallback — provides file data during archive creation.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600800000")]
 public partial interface IArchiveUpdateCallback : IProgress
@@ -175,8 +148,6 @@ public partial interface IArchiveUpdateCallback : IProgress
     [PreserveSig]
     int SetOperationResult(int operationResult);
 }
-
-// ── Password interfaces ─────────────────────────────────────────────────────
 
 /// <summary>ICryptoGetTextPassword — provides password for reading encrypted archives.</summary>
 [GeneratedComInterface]
@@ -196,9 +167,6 @@ public partial interface ICryptoGetTextPassword2
     int CryptoGetTextPassword2(out int passwordIsDefined, out nint password); // BSTR*
 }
 
-// ── Codec interfaces (group 04) ─────────────────────────────────────────────
-
-/// <summary>ICompressCoder — batch encode/decode an entire stream.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000400050000")]
 public partial interface ICompressCoder
@@ -225,7 +193,6 @@ public partial interface ICompressSetDecoderProperties2
     int SetDecoderProperties2(nint data, uint size);
 }
 
-/// <summary>ICompressWriteCoderProperties — write encoder property header to stream.</summary>
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000400230000")]
 public partial interface ICompressWriteCoderProperties

@@ -22,7 +22,6 @@ public class ExtractionTests : IClassFixture<ArchiveFixture>
         Assert.Equal(_fixture.OriginalFiles.Count, extracted.Count);
         foreach (var (name, expectedBytes) in _fixture.OriginalFiles)
         {
-            // 7-Zip normalizes path separators
             var key = extracted.Keys.First(k => k.Replace('\\', '/') == name.Replace('\\', '/'));
             Assert.Equal(expectedBytes, extracted[key]);
         }
@@ -52,10 +51,7 @@ public class ExtractionTests : IClassFixture<ArchiveFixture>
         using var stream = new MemoryStream(_fixture.ArchiveBytes);
         using var handle = lib.OpenArchive(format.ClassId, stream);
 
-        // testMode = true means verify (no output streams)
         handle.Test();
-
-        // If we get here without exception, the archive is valid
     }
 
     [Fact]
@@ -74,7 +70,6 @@ public class ExtractionTests : IClassFixture<ArchiveFixture>
         ms.Position = 0;
         using var handle = lib.OpenArchive("7z", ms);
 
-        // Pass indices in reverse order
         var data = handle.Extract([2, 0]);
         Assert.Equal(2, data.Count);
         Assert.True(data.ContainsKey(2));

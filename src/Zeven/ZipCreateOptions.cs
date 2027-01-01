@@ -1,6 +1,5 @@
 namespace Zeven;
 
-/// <summary>Options for .zip archive creation.</summary>
 public class ZipCreateOptions : IArchiveCreateOptions
 {
     /// <summary>Compression level 0-9.</summary>
@@ -9,7 +8,6 @@ public class ZipCreateOptions : IArchiveCreateOptions
     /// <summary>Compression method: "Deflate", "Deflate64", "BZip2", "LZMA", "PPMd", "Copy".</summary>
     public string? Method { get; init; }
 
-    /// <summary>Number of CPU threads.</summary>
     public int? NumThreads { get; init; }
 
     public IEnumerable<(string Name, object Value)> GetProperties()
