@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Zeven.Interop;
 
 namespace Zeven.Tests;
@@ -15,18 +14,12 @@ public class InStreamWrapperTests
         byte[] buffer = new byte[5];
 
         // Act
-        unsafe
-        {
-            fixed (byte* ptr = buffer)
-            {
-                int hr = wrapper.Read((nint)ptr, (uint)buffer.Length, out uint processed);
+        int hr = NativeCall.Read(wrapper, buffer, (uint)buffer.Length, out uint processed);
 
-                // Assert
-                Assert.Equal(0, hr); // S_OK
-                Assert.Equal(5u, processed);
-                Assert.Equal(sourceData, buffer);
-            }
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(5u, processed);
+        Assert.Equal(sourceData, buffer);
     }
 
     [Fact]
@@ -36,19 +29,14 @@ public class InStreamWrapperTests
         var stream = new MemoryStream(new byte[] { 1, 2, 3 });
         var wrapper = new InStreamWrapper(stream);
 
-        // Act
-        unsafe
-        {
-            byte[] buffer = new byte[10];
-            fixed (byte* ptr = buffer)
-            {
-                int hr = wrapper.Read((nint)ptr, 0, out uint processed);
+        byte[] buffer = new byte[10];
 
-                // Assert
-                Assert.Equal(0, hr); // S_OK
-                Assert.Equal(0u, processed);
-            }
-        }
+        // Act
+        int hr = NativeCall.Read(wrapper, buffer, 0, out uint processed);
+
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0u, processed);
     }
 
     [Fact]
@@ -60,17 +48,11 @@ public class InStreamWrapperTests
         byte[] buffer = new byte[10];
 
         // Act
-        unsafe
-        {
-            fixed (byte* ptr = buffer)
-            {
-                int hr = wrapper.Read((nint)ptr, (uint)buffer.Length, out uint processed);
+        int hr = NativeCall.Read(wrapper, buffer, (uint)buffer.Length, out uint processed);
 
-                // Assert
-                Assert.Equal(0, hr); // S_OK
-                Assert.Equal(0u, processed);
-            }
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0u, processed);
     }
 
     [Fact]
@@ -98,15 +80,11 @@ public class InStreamWrapperTests
         var wrapper = new InStreamWrapper(stream);
 
         // Act
-        unsafe
-        {
-            ulong newPos = 0;
-            int hr = wrapper.Seek(5, (uint)SeekOrigin.Begin, (nint)(&newPos));
+        int hr = NativeCall.Seek(wrapper, 5, SeekOrigin.Begin, out ulong newPos);
 
-            // Assert
-            Assert.Equal(0, hr); // S_OK
-            Assert.Equal(5UL, newPos);
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(5UL, newPos);
     }
 }
 
@@ -121,18 +99,12 @@ public class OutStreamWrapperTests
         byte[] dataToWrite = new byte[] { 10, 20, 30, 40, 50 };
 
         // Act
-        unsafe
-        {
-            fixed (byte* ptr = dataToWrite)
-            {
-                int hr = wrapper.Write((nint)ptr, (uint)dataToWrite.Length, out uint processed);
+        int hr = NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out uint processed);
 
-                // Assert
-                Assert.Equal(0, hr); // S_OK
-                Assert.Equal(5u, processed);
-                Assert.Equal(dataToWrite, stream.ToArray());
-            }
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(5u, processed);
+        Assert.Equal(dataToWrite, stream.ToArray());
     }
 
     [Fact]
@@ -144,18 +116,12 @@ public class OutStreamWrapperTests
         byte[] dataToWrite = new byte[] { 10, 20, 30 };
 
         // Act
-        unsafe
-        {
-            fixed (byte* ptr = dataToWrite)
-            {
-                int hr = wrapper.Write((nint)ptr, 0, out uint processed);
+        int hr = NativeCall.Write(wrapper, dataToWrite, 0, out uint processed);
 
-                // Assert
-                Assert.Equal(0, hr); // S_OK
-                Assert.Equal(0u, processed);
-                Assert.Empty(stream.ToArray());
-            }
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(0u, processed);
+        Assert.Empty(stream.ToArray());
     }
 
     [Fact]
@@ -167,17 +133,11 @@ public class OutStreamWrapperTests
         byte[] dataToWrite = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
 
         // Act
-        unsafe
-        {
-            fixed (byte* ptr = dataToWrite)
-            {
-                int hr = wrapper.Write((nint)ptr, (uint)dataToWrite.Length, out uint processed);
+        int hr = NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out uint processed);
 
-                // Assert
-                Assert.Equal(0, hr); // S_OK
-                Assert.Equal((uint)dataToWrite.Length, processed);
-            }
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal((uint)dataToWrite.Length, processed);
     }
 
     [Fact]
@@ -189,13 +149,7 @@ public class OutStreamWrapperTests
         byte[] dataToWrite = new byte[] { 1, 2, 3, 4, 5 };
 
         // Write some data first
-        unsafe
-        {
-            fixed (byte* ptr = dataToWrite)
-            {
-                wrapper.Write((nint)ptr, (uint)dataToWrite.Length, out _);
-            }
-        }
+        NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out _);
 
         // Act
         int hr = wrapper.Seek(2, (uint)SeekOrigin.Begin, nint.Zero);
@@ -213,15 +167,11 @@ public class OutStreamWrapperTests
         var wrapper = new OutStreamWrapper(stream);
 
         // Act
-        unsafe
-        {
-            ulong newPos = 0;
-            int hr = wrapper.Seek(10, (uint)SeekOrigin.Begin, (nint)(&newPos));
+        int hr = NativeCall.Seek(wrapper, 10, SeekOrigin.Begin, out ulong newPos);
 
-            // Assert
-            Assert.Equal(0, hr); // S_OK
-            Assert.Equal(10UL, newPos);
-        }
+        // Assert
+        Assert.Equal(0, hr); // S_OK
+        Assert.Equal(10UL, newPos);
     }
 
     [Fact]
@@ -249,13 +199,7 @@ public class OutStreamWrapperTests
         Array.Fill(dataToWrite, (byte)42);
 
         // Write 100 bytes
-        unsafe
-        {
-            fixed (byte* ptr = dataToWrite)
-            {
-                wrapper.Write((nint)ptr, (uint)dataToWrite.Length, out _);
-            }
-        }
+        NativeCall.Write(wrapper, dataToWrite, (uint)dataToWrite.Length, out _);
 
         // Act
         int hr = wrapper.SetSize(50);

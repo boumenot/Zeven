@@ -81,3 +81,18 @@ This applies inside instance methods and constructors. It does **not** apply to:
 ## File Naming
 
 When a file contains a single type, the filename must match the type name (e.g., `ZevenStream.cs` for `ZevenStream<TOptions>`, `IArchiveCreateOptions.cs` for `IArchiveCreateOptions`).
+
+## Unsafe Code
+
+Prefer `Span<T>`, `stackalloc` into `Span<T>`, and other safe APIs. When a pointer is unavoidable, keep the `unsafe` block as small as the pointer operation, and put a `// SAFETY:` comment directly above it. The comment names the bounds, lifetime, or ABI contract that makes the operation valid, such as the 7-Zip interface guarantee for a native pointer. Don't move the same unchecked pointer access into a safe-looking helper such as `Marshal.ReadInt64` to avoid the `unsafe` keyword.
+
+No analyzer enforces the `SAFETY:` tag: the .NET analyzers, StyleCop, Roslynator, and Meziantou.Analyzer have no such rule. Check it in review.
+
+```csharp
+// SAFETY: IInArchive::Open reads the const UInt64* maxCheckStartPosition only
+// during the call; `scanSize` is a local that outlives it.
+unsafe
+{
+    hr = this.Archive.Open(streamPtr, (nint)(&scanSize), callbackPtr);
+}
+```

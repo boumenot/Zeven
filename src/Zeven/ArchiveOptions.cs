@@ -23,31 +23,39 @@ internal static class ArchiveOptions
             var setProps = (ISetProperties)cw.GetOrCreateObjectForComInstance(
                 setPropsPtr, CreateObjectFlags.UniqueInstance);
 
-            unsafe
+            Span<nint> names = stackalloc nint[props.Count];
+            Span<PropVariant> values = stackalloc PropVariant[props.Count];
+
+            int allocatedCount = 0;
+            try
             {
-                var names = stackalloc nint[props.Count];
-                var values = stackalloc PropVariant[props.Count];
-
-                int allocatedCount = 0;
-                try
+                for (int i = 0; i < props.Count; i++)
                 {
-                    for (int i = 0; i < props.Count; i++)
-                    {
-                        names[i] = Marshal.StringToBSTR(props[i].Name);
-                        allocatedCount = i + 1;
-                        values[i] = PropVariant.FromObject(props[i].Value);
-                    }
-
-                    int hr = setProps.SetProperties((nint)names, (nint)values, (uint)props.Count);
-                    Marshal.ThrowExceptionForHR(hr);
+                    names[i] = Marshal.StringToBSTR(props[i].Name);
+                    allocatedCount = i + 1;
+                    values[i] = PropVariant.FromObject(props[i].Value);
                 }
-                finally
+
+                int hr;
+                // SAFETY: ISetProperties::SetProperties reads `props.Count` elements from
+                // each array during the call only. Both spans are stack memory holding
+                // exactly that many elements.
+                unsafe
                 {
-                    for (int i = 0; i < allocatedCount; i++)
+                    fixed (nint* pNames = names)
+                    fixed (PropVariant* pValues = values)
                     {
-                        Marshal.FreeBSTR(names[i]);
-                        values[i].FreeBstr();
+                        hr = setProps.SetProperties((nint)pNames, (nint)pValues, (uint)props.Count);
                     }
+                }
+                Marshal.ThrowExceptionForHR(hr);
+            }
+            finally
+            {
+                for (int i = 0; i < allocatedCount; i++)
+                {
+                    Marshal.FreeBSTR(names[i]);
+                    values[i].FreeBstr();
                 }
             }
         }

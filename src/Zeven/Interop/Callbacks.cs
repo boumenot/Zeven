@@ -24,21 +24,27 @@ public partial class InStreamWrapper : IInStream
             processedSize = 0;
             return 0;
         }
+        Span<byte> span;
+        // SAFETY: ISequentialInStream::Read passes a caller-owned buffer of at least
+        // `size` writable bytes that stays valid until this call returns. The span does
+        // not outlive the call. A `size` above int.MaxValue makes the length negative,
+        // which the Span constructor rejects.
         unsafe
         {
-            var span = new Span<byte>((void*)data, (int)size);
-            int bytesRead = this.stream.Read(span);
-            processedSize = (uint)bytesRead;
+            span = new Span<byte>((void*)data, (int)size);
         }
+        processedSize = (uint)this.stream.Read(span);
         return 0;
     }
 
     public int Seek(long offset, uint seekOrigin, nint newPosition)
     {
         ulong pos = (ulong)this.stream.Seek(offset, (SeekOrigin)seekOrigin);
-        unsafe
+        if (newPosition != nint.Zero)
         {
-            if (newPosition != nint.Zero)
+            // SAFETY: IInStream::Seek's newPosition is either NULL, checked above, or
+            // points to a caller-owned UInt64 that is writable for this call.
+            unsafe
             {
                 *(ulong*)newPosition = pos;
             }
@@ -88,21 +94,28 @@ public partial class OutStreamWrapper : IOutStream
             processedSize = 0;
             return 0;
         }
+        ReadOnlySpan<byte> span;
+        // SAFETY: ISequentialOutStream::Write passes a caller-owned buffer of at least
+        // `size` readable bytes that stays valid until this call returns. The span does
+        // not outlive the call. A `size` above int.MaxValue makes the length negative,
+        // which the ReadOnlySpan constructor rejects.
         unsafe
         {
-            var span = new ReadOnlySpan<byte>((void*)data, (int)size);
-            this.stream.Write(span);
-            processedSize = size;
+            span = new ReadOnlySpan<byte>((void*)data, (int)size);
         }
+        this.stream.Write(span);
+        processedSize = size;
         return 0;
     }
 
     public int Seek(long offset, uint seekOrigin, nint newPosition)
     {
         ulong pos = (ulong)this.stream.Seek(offset, (SeekOrigin)seekOrigin);
-        unsafe
+        if (newPosition != nint.Zero)
         {
-            if (newPosition != nint.Zero)
+            // SAFETY: IOutStream::Seek's newPosition is either NULL, checked above, or
+            // points to a caller-owned UInt64 that is writable for this call.
+            unsafe
             {
                 *(ulong*)newPosition = pos;
             }
@@ -169,11 +182,14 @@ public partial class ExtractCallback : IArchiveExtractCallback, ICryptoGetTextPa
 
         if (this.progress != null && completeValue != nint.Zero)
         {
+            ulong completed;
+            // SAFETY: IProgress::SetCompleted's completeValue is either NULL, checked above, or
+            // points to a caller-owned UInt64 that is readable for this call.
             unsafe
             {
-                ulong completed = *(ulong*)completeValue;
-                this.progress.Report(new ArchiveProgress(this.totalBytes, completed, this.currentPath, this.currentIndex));
+                completed = *(ulong*)completeValue;
             }
+            this.progress.Report(new ArchiveProgress(this.totalBytes, completed, this.currentPath, this.currentIndex));
         }
         return 0;
     }
@@ -300,11 +316,14 @@ public partial class StreamTargetExtractCallback : IArchiveExtractCallback, ICry
 
         if (this.progress != null && completeValue != nint.Zero)
         {
+            ulong completed;
+            // SAFETY: IProgress::SetCompleted's completeValue is either NULL, checked above, or
+            // points to a caller-owned UInt64 that is readable for this call.
             unsafe
             {
-                ulong completed = *(ulong*)completeValue;
-                this.progress.Report(new ArchiveProgress(this.totalBytes, completed, this.currentPath, this.targetIndex));
+                completed = *(ulong*)completeValue;
             }
+            this.progress.Report(new ArchiveProgress(this.totalBytes, completed, this.currentPath, this.targetIndex));
         }
         return 0;
     }
@@ -397,11 +416,14 @@ public abstract class UpdateCallbackBase : IArchiveUpdateCallback, ICryptoGetTex
 
         if (this.progress != null && completeValue != nint.Zero)
         {
+            ulong completed;
+            // SAFETY: IProgress::SetCompleted's completeValue is either NULL, checked above, or
+            // points to a caller-owned UInt64 that is readable for this call.
             unsafe
             {
-                ulong completed = *(ulong*)completeValue;
-                this.progress.Report(new ArchiveProgress(this.totalBytes, completed));
+                completed = *(ulong*)completeValue;
             }
+            this.progress.Report(new ArchiveProgress(this.totalBytes, completed));
         }
         return 0;
     }
@@ -496,11 +518,14 @@ public partial class DirectoryExtractCallback : IArchiveExtractCallback, ICrypto
 
         if (this.progress != null && completeValue != nint.Zero)
         {
+            ulong completed;
+            // SAFETY: IProgress::SetCompleted's completeValue is either NULL, checked above, or
+            // points to a caller-owned UInt64 that is readable for this call.
             unsafe
             {
-                ulong completed = *(ulong*)completeValue;
-                this.progress.Report(new ArchiveProgress(this.totalBytes, completed, this.currentPath, this.currentIndex));
+                completed = *(ulong*)completeValue;
             }
+            this.progress.Report(new ArchiveProgress(this.totalBytes, completed, this.currentPath, this.currentIndex));
         }
         return 0;
     }

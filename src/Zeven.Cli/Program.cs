@@ -130,9 +130,11 @@ nint callbackCcw = comWrappers.GetOrCreateComInterfaceForObject(openCallback, Cr
 Guid iidCallback = Iid.IArchiveOpenCallback;
 Marshal.QueryInterface(callbackCcw, ref iidCallback, out nint callbackPtr);
 
+ulong scanSize = 1 << 23;
+// SAFETY: IInArchive::Open reads the const UInt64* maxCheckStartPosition only during
+// the call; `scanSize` is a local that outlives it.
 unsafe
 {
-    ulong scanSize = 1 << 23;
     hr = archive.Open(streamPtr, (nint)(&scanSize), callbackPtr);
 }
 
